@@ -1,8 +1,8 @@
-import { createBrowserClient } from "@supabase/ssr";
+import { createBrowserClient as createSupabaseBrowserClient } from "@supabase/ssr";
+import { requireSupabaseConfig, type SupabaseConfig } from "../config";
 
-export function createBrowserClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  );
+/** Supabase client for Client Components. Uses the environment's settings unless `config` is given. */
+export function createBrowserClient(config?: SupabaseConfig) {
+  const { url, key } = requireSupabaseConfig(config);
+  return createSupabaseBrowserClient(url, key);
 }

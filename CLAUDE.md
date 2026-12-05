@@ -16,24 +16,31 @@ npm run build       # tsup
 npm test            # vitest run
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint .
+npm run check:exports  # every file in package.json "exports" exists in dist/ (after build)
 ```
 
-- TODO: confirm the build and lint setup. `package.json` points at `dist/` and uses tsup, but there is no `tsup.config.ts`, no ESLint config and no lockfile in the repo.
-- Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Build: `tsup.config.ts` emits ESM and type declarations. The React entry gets a `"use client"` banner, because bundling drops module directives.
+- Lint: ESLint 10 flat config (`eslint.config.js`) with typescript-eslint and react-hooks.
+- CI: `.github/workflows/ci.yml` runs lint, type check, tests, build and `check:exports`.
+- Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
 ## Structure
 
 ```
-src/index.ts              Public exports
-src/supabase/             createBrowserClient (client.ts), createServerClient (server.ts)
-src/contexts/             AuthProvider / useAuth client component
+src/index.ts              "." entry: isomorphic helpers only (config, safeRedirectPath)
+src/config.ts             getSupabaseConfig() / requireSupabaseConfig()
+src/supabase/client.ts    "./supabase/client" entry: createBrowserClient
+src/supabase/server.ts    "./supabase/server" entry: createServerClient (next/headers)
+src/react.ts              "./react" entry: AuthProvider / useAuth
+src/contexts/             AuthProvider implementation
 src/safe-redirect.ts      safeRedirectPath() for auth callback next= params
+scripts/check-exports.mjs Checks the build output against package.json "exports"
 tests/                    Vitest tests (*.test.ts)
 ```
 
 ## Conventions
 
-- Subpath exports (`./supabase/client`, `./supabase/server`) keep server-only code out of client bundles. Add new entry points to `exports` in `package.json`.
+- Entry points keep server-only code (`./supabase/server`) and client components (`./react`) out of the wrong bundles; the root entry stays isomorphic. Add new entry points to `exports` in `package.json` and to `tsup.config.ts`.
 - Double quotes and semicolons; JSDoc comments explain security-relevant behaviour.
 - `noUnusedLocals` and `noUnusedParameters` are on.
 - Security-sensitive helpers (redirects, sessions) need tests in `tests/`.

@@ -5,43 +5,67 @@
   "author": "Josefina Estevez",
   "license": "MIT",
   "private": true,
-  "main": "dist/index.js",
-  "module": "dist/index.mjs",
-  "types": "dist/index.d.ts",
+  "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
-      "import": "./dist/index.mjs",
-      "types": "./dist/index.d.ts"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     },
     "./supabase/client": {
-      "import": "./dist/supabase/client.mjs",
-      "types": "./dist/supabase/client.d.ts"
+      "types": "./dist/supabase/client.d.ts",
+      "default": "./dist/supabase/client.js"
     },
     "./supabase/server": {
-      "import": "./dist/supabase/server.mjs",
-      "types": "./dist/supabase/server.d.ts"
-    }
+      "types": "./dist/supabase/server.d.ts",
+      "default": "./dist/supabase/server.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "default": "./dist/react.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=20"
   },
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
-  },
-  "devDependencies": {
-    "@types/react": "^19.0.0",
-    "react": "^19.0.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.0.0",
-    "vitest": "^1.0.0",
-    "eslint": "^8.57.0"
+    "typecheck": "tsc --noEmit",
+    "check:exports": "node scripts/check-exports.mjs"
   },
   "peerDependencies": {
-    "@supabase/ssr": "^0.5.0",
+    "@supabase/ssr": ">=0.5.0",
     "@supabase/supabase-js": "^2.40.0",
+    "next": ">=15.0.0",
     "react": "^19.0.0"
   },
-  "files": ["dist", "src"],
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^19.3.3",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
   "publishConfig": {
     "access": "public"
   }
