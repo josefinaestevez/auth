@@ -6,22 +6,25 @@
 
 - TypeScript (strict), React 19.
 - Supabase: `@supabase/ssr` and `@supabase/supabase-js` as peer dependencies.
-- Built with tsup, tested with Vitest (node environment).
+- Built with tsup, tested with Vitest (node environment; `AuthProvider` tests use jsdom).
+- Releases with Changesets, published to npm from `.github/workflows/release.yml` (same setup as `@josefinaestevez/ui`).
 
 ## Run, test, build
 
 ```sh
 npm install
-npm run build       # tsup
+npm run build       # tsup (clears dist/ first)
 npm test            # vitest run
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint .
-npm run check:exports  # every file in package.json "exports" exists in dist/ (after build)
+npm run check:package  # pack, publint, attw, bundle boundaries, then build fixtures/next-app against the tarball
 ```
 
 - Build: `tsup.config.ts` emits ESM and type declarations. The React entry gets a `"use client"` banner, because bundling drops module directives.
 - Lint: ESLint 10 flat config (`eslint.config.js`) with typescript-eslint and react-hooks.
-- CI: `.github/workflows/ci.yml` runs lint, type check, tests, build and `check:exports`.
+- CI: `.github/workflows/ci.yml` runs lint, type check, tests, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
+- `check:package` (`scripts/check-package.sh`) checks the package as the apps install it: `npm pack`, `publint --strict`, `attw --profile esm-only` (ESM-only, so the CommonJS resolutions are expected to fail), that `dist/react.js` starts with `"use client"` and that no browser entry (`index`, `react`, `supabase/client`) or chunk it imports reaches `next/headers`. Then it installs the tarball into a temporary copy of `fixtures/next-app`, type-checks and builds it, and checks that `NEXT_PUBLIC_SUPABASE_URL` is inlined into the browser bundle. The fixture has its own `package-lock.json`; after changing its `package.json`, run `npm install --package-lock-only --ignore-scripts` in `fixtures/next-app`. It needs network access.
+- Dependencies are pinned exactly (`.npmrc`: `save-exact=true`).
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
 ## Structure
@@ -34,8 +37,9 @@ src/supabase/server.ts    "./supabase/server" entry: createServerClient (next/he
 src/react.ts              "./react" entry: AuthProvider / useAuth
 src/contexts/             AuthProvider implementation
 src/safe-redirect.ts      safeRedirectPath() for auth callback next= params
-scripts/check-exports.mjs Checks the build output against package.json "exports"
-tests/                    Vitest tests (*.test.ts)
+scripts/check-package.sh  npm run check:package
+fixtures/next-app/        Next.js app built against the packed package
+tests/                    Vitest tests (*.test.ts, *.test.tsx)
 ```
 
 ## Conventions
@@ -44,7 +48,8 @@ tests/                    Vitest tests (*.test.ts)
 - Double quotes and semicolons; JSDoc comments explain security-relevant behaviour.
 - `noUnusedLocals` and `noUnusedParameters` are on.
 - Security-sensitive helpers (redirects, sessions) need tests in `tests/`.
-- Commit messages: Conventional Commits (`chore: ...`). TODO: confirm (only one commit so far).
+- Commit messages: Conventional Commits (`fix: ...`, `test: ...`, `chore: ...`).
+- Every PR that changes the package needs a changeset (`npm run changeset`).
 
 ## Workflow
 
