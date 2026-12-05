@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { User } from "@supabase/supabase-js";
-import { createBrowserClient } from "./supabase/client";
+import { createBrowserClient } from "../supabase/client";
 
 interface AuthContextValue {
   user: User | null;

@@ -6,37 +6,54 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 
 ## What it contains
 
-- **Supabase client factories** — `createBrowserClient()` for the browser, `createServerClient()` for Server Components / route handlers (`src/supabase/client.ts`, `src/supabase/server.ts`).
-- **Auth context** — `AuthProvider` / `useAuth` client component that tracks the user session and exposes `signIn`/`signOut` + an optional auth modal (`src/contexts/AuthProvider.tsx`).
-- **Safe redirect** — `safeRedirectPath(next)` sanitizer for auth callback `next=` params (`src/safe-redirect.ts`).
+| Entry point | Exports | Where to use it |
+|---|---|---|
+| `@josefinaestevez/auth` | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)` | Anywhere (no server- or browser-only code) |
+| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)` | Client Components |
+| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?)` (reads cookies with `next/headers`) | Server Components, Server Actions, Route Handlers |
+| `@josefinaestevez/auth/react` | `AuthProvider`, `useAuth()` (built with `"use client"`) | Client Components |
+
+Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
+
+- **Settings:** `getSupabaseConfig()` returns `{ url, key }` from the environment, or `null` when they're missing (useful when accounts are optional). `requireSupabaseConfig()` throws a clear error instead. Both client factories use the environment unless they're given a config.
+- **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback after sign-in.
+- **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
 ## Install
 
 ```bash
 npm i @josefinaestevez/auth
-# peer deps
-npm i @supabase/ssr @supabase/supabase-js react
+# peer dependencies (next is needed only for ./supabase/server)
+npm i @supabase/ssr @supabase/supabase-js react next
 ```
 
 ## Usage
 
 ```ts
 import { createServerClient } from "@josefinaestevez/auth/supabase/server";
+
+const supabase = await createServerClient();
+const { data: { user } } = await supabase.auth.getUser();
 ```
 
 ```tsx
-import { AuthProvider, useAuth } from "@josefinaestevez/auth";
+"use client";
+import { AuthProvider, useAuth } from "@josefinaestevez/auth/react";
 ```
 
 ## Environment variables
 
 - `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`, used when the publishable key isn't set)
 
 ## Scripts
 
 ```bash
-npm run build   # tsup bundle
-npm test        # vitest
-npm run typecheck # tsc --noEmit
+npm run build          # tsup: ESM + type declarations in dist/
+npm test               # vitest
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint
+npm run check:exports  # every file in package.json "exports" exists in dist/
 ```
+
+CI (`.github/workflows/ci.yml`) runs lint, type check, tests, build and the exports check on every PR and push to `main`.
