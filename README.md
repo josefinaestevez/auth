@@ -16,7 +16,7 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
 
 - **Settings:** `getSupabaseConfig()` returns `{ url, key }` from the environment, or `null` when they're missing (useful when accounts are optional). `requireSupabaseConfig()` throws a clear error instead. Both client factories use the environment unless they're given a config.
-- **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback after sign-in.
+- **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback that runs once after sign-in. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
 ## Install
