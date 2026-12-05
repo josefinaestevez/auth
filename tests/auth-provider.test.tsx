@@ -59,6 +59,7 @@ describe("loading", () => {
     const { result } = renderHook(useAuth, { wrapper });
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
     expect(result.current.user).toBeNull();
+    await act(() => result.current.signOut());
     expect(supabase.createBrowserClient).not.toHaveBeenCalled();
   });
 });

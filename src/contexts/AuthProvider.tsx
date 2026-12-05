@@ -92,7 +92,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await createBrowserClient().auth.signOut();
+    const config = getSupabaseConfig();
+    // Without settings nobody can be signed in, so there's nothing to sign out of.
+    if (config) await createBrowserClient(config).auth.signOut();
   }, []);
 
   const value = useMemo(
