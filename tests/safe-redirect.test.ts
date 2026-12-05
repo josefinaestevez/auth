@@ -9,10 +9,21 @@ describe("safeRedirectPath", () => {
     }
   );
 
-  it.each([null, "", "people", "https://evil.com", "//evil.com", "/\\evil.com", "/\t/evil.com"])(
+  it.each([
+    null, "", "people", "https://evil.com", "//evil.com", "/\\evil.com", "/\t/evil.com",
+    "javascript:alert(1)", "/\\/evil.com", "///evil.com", " /people",
+  ])(
     "falls back to / for %j",
     (next) => {
       expect(safeRedirectPath(next)).toBe("/");
     }
   );
+
+  it.each([
+    ["/%2F%2Fevil.com", "/%2F%2Fevil.com"],
+    ["/people/../journal", "/journal"],
+    ["/%5Cevil.com", "/%5Cevil.com"],
+  ])("keeps encoded or dot segments on this origin: %s", (next, expected) => {
+    expect(safeRedirectPath(next)).toBe(expected);
+  });
 });
