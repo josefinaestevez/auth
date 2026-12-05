@@ -26,4 +26,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npm run check:exports
+      # publint + attw on the packed tarball, bundle checks, then a Next.js fixture app built against it.
+      - run: npm run check:package

@@ -50,10 +50,14 @@ import { AuthProvider, useAuth } from "@josefinaestevez/auth/react";
 
 ```bash
 npm run build          # tsup: ESM + type declarations in dist/
+npm run check:package  # pack, publint, attw, bundle boundaries, Next.js fixture build
 npm test               # vitest
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint
-npm run check:exports  # every file in package.json "exports" exists in dist/
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, type check, tests, build and the exports check on every PR and push to `main`.
+CI (`.github/workflows/ci.yml`) runs lint, type check, tests, build and `check:package` on every PR and push to `main`.
+
+## Releasing
+
+Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow opens a "Version Packages" PR; merging it publishes to npm with trusted publishing and creates the GitHub release.

@@ -1,0 +1,23 @@
+{
+  "name": "auth-next-app-fixture",
+  "private": true,
+  "description": "Minimal Next.js app that installs the packed @josefinaestevez/auth. Run it with `npm run check:package` from the repo root.",
+  "scripts": {
+    "typecheck": "next typegen && tsc --noEmit",
+    "build": "next build"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "6.0.3"
+  },
+  "type": "module"
+}
