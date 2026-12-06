@@ -10,7 +10,9 @@ export default async function Page() {
   const { data } = await supabase.auth.getUser().catch(() => ({ data: { user: null } }));
   return (
     <main>
-      <p>Server user: {data.user ? "yes" : "none"} · next: {safeRedirectPath("/journal")}</p>
+      <p>
+        Server user: {data.user ? "yes" : "none"} · next: {safeRedirectPath("/journal")}
+      </p>
       <Status />
     </main>
   );
