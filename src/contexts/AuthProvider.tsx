@@ -8,13 +8,14 @@ import { createBrowserClient } from "../supabase/client";
 /** Delay before the after-sign-in callback, so the modal's close animation runs first. */
 export const AUTH_CALLBACK_DELAY_MS = 150;
 
-interface AuthContextValue {
+export interface AuthContextValue {
   user: User | null;
   isLoadingAuth: boolean;
   /** Open the auth modal. Optional callback fires after successful sign-in. */
   openAuthModal: (onSuccess?: () => void) => void;
   closeAuthModal: () => void;
   isAuthModalOpen: boolean;
+  /** Sign out. Rejects with Supabase's error when the sign-out fails. */
   signOut: () => Promise<void>;
 }
 
@@ -36,17 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!config) return;
 
     let active = true;
+    // Set by SIGNED_IN or SIGNED_OUT. Such an event is newer than the getUser() call below, so a late
+    // getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
+    let newerEventSeen = false;
     let callbackTimer: ReturnType<typeof setTimeout> | undefined;
     const supabase = createBrowserClient(config);
 
     supabase.auth
       .getUser()
       .then(({ data }) => {
-        if (active) setUser(data.user ?? null);
+        if (active && !newerEventSeen) setUser(data.user ?? null);
       })
       // Offline or an expired session: treat as signed out rather than loading forever.
       .catch(() => {
-        if (active) setUser(null);
+        if (active && !newerEventSeen) setUser(null);
       })
       .finally(() => {
         if (active) setIsLoadingAuth(false);
@@ -54,8 +58,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
+      // Other events (INITIAL_SESSION, TOKEN_REFRESHED, USER_UPDATED...) don't mean the user changed, and
+      // INITIAL_SESSION comes from unverified local storage, so getUser() stays authoritative over them.
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") newerEventSeen = true;
       setUser(session?.user ?? null);
       if (session?.user && pendingCallback.current) {
         const callback = pendingCallback.current;
@@ -85,7 +92,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const config = getSupabaseConfig();
     // Without settings nobody can be signed in, so there's nothing to sign out of.
-    if (config) await createBrowserClient(config).auth.signOut();
+    if (!config) return;
+    // Supabase returns the error instead of throwing; surface it so a failed sign-out isn't reported as done.
+    const { error } = await createBrowserClient(config).auth.signOut();
+    if (error) throw error;
   }, []);
 
   const value = useMemo(
