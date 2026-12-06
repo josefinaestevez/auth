@@ -51,8 +51,9 @@ export function proxy(request: NextRequest) {
   return updateSession(request);
 }
 
-// Only the routes that read the session on the server need the refresh.
-export const config = { matcher: ["/journal/:path*", "/auth/:path*"] };
+// Every route that reads the session on the server needs the refresh. This skips static files; narrow it
+// to your session-reading routes to save the Supabase round trip on public pages.
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
 ```
 
 ```ts

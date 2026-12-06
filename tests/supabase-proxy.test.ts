@@ -70,6 +70,30 @@ it("sets refreshed cookies and cache headers on the response and the request", a
   expect(req.cookies.get("sb-token")?.value).toBe("new");
 });
 
+it("keeps cookies and headers from an earlier setAll call", async () => {
+  mocks.getUser.mockImplementationOnce(async () => {
+    const { setAll } = lastOptions().cookies;
+    setAll([{ name: "sb-token", value: "new", options: { path: "/" } }], { "Cache-Control": "no-store" });
+    setAll([{ name: "sb-token.1", value: "", options: { path: "/", maxAge: 0 } }], {});
+    return { data: { user: null }, error: null };
+  });
+  const response = await updateSession(request());
+  expect(response.cookies.get("sb-token")?.value).toBe("new");
+  expect(response.cookies.get("sb-token.1")).toBeDefined();
+  expect(response.headers.get("cache-control")).toBe("no-store");
+});
+
+it("works with an @supabase/ssr that passes no headers to setAll", async () => {
+  mocks.getUser.mockImplementationOnce(async () => {
+    (lastOptions().cookies.setAll as (cookies: unknown[]) => void)([
+      { name: "sb-token", value: "new", options: { path: "/" } },
+    ]);
+    return { data: { user: null }, error: null };
+  });
+  const response = await updateSession(request());
+  expect(response.cookies.get("sb-token")?.value).toBe("new");
+});
+
 it("throws a clear error when Supabase isn't configured", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
   await expect(updateSession(request())).rejects.toThrow(/Supabase is not configured/);

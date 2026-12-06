@@ -16,12 +16,17 @@ export interface UpdateSessionOptions {
  * return the result, or copy its cookies onto the response you return instead.
  *
  * Server Components can't set cookies, so this is where an expired access token gets renewed.
- * It calls `getUser()`, which also verifies the session with Supabase. The app decides which routes
- * run it through its `matcher`.
+ * It calls `getUser()`, which also verifies the session with Supabase, and ignores its result: a failed
+ * refresh leaves the request signed out, and each route decides what to do about that. The app decides
+ * which routes run this through its `matcher`; any route that reads the session on the server needs it.
  */
 export async function updateSession(request: NextRequest, options: UpdateSessionOptions = {}): Promise<NextResponse> {
   const { url, key } = requireSupabaseConfig(options.config);
   let response = NextResponse.next({ request });
+  // setAll can run more than once per request (a refresh, then chunk cleanup), so keep everything
+  // it has set and replay it onto each new response.
+  const setCookies: { name: string; value: string; cookieOptions: object }[] = [];
+  const setHeaders: Record<string, string> = {};
 
   const supabase = createSupabaseServerClient(url, key, {
     cookieOptions: options.cookieOptions,
@@ -29,13 +34,18 @@ export async function updateSession(request: NextRequest, options: UpdateSession
       getAll() {
         return request.cookies.getAll();
       },
+      // Older @supabase/ssr releases (the peer range starts at 0.5) don't pass `headers`.
       setAll(cookiesToSet, headers) {
         // Later server code in this request sees the refreshed cookies; the browser gets them on the response.
-        cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        cookiesToSet.forEach(({ name, value, options: cookieOptions }) => {
+          request.cookies.set(name, value);
+          setCookies.push({ name, value, cookieOptions });
+        });
         // Cache headers keep a CDN from storing a response that carries session cookies.
-        Object.entries(headers).forEach(([name, value]) => response.headers.set(name, value));
+        Object.assign(setHeaders, headers);
+        response = NextResponse.next({ request });
+        setCookies.forEach(({ name, value, cookieOptions }) => response.cookies.set(name, value, cookieOptions));
+        Object.entries(setHeaders).forEach(([name, value]) => response.headers.set(name, value));
       },
     },
   });
