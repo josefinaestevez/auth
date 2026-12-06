@@ -22,7 +22,7 @@ npm run format:check  # prettier --check . (also runs in CI)
 npm run check:package  # pack, publint, attw, bundle boundaries, then build fixtures/next-app against the tarball
 ```
 
-- Build: `tsup.config.ts` emits ESM and type declarations. The React entry gets a `"use client"` banner, because bundling drops module directives.
+- Build: `tsup.config.ts` emits ESM and type declarations. All entries build together and share chunks. `"use client"` is at the top of `src/react.ts`, which esbuild keeps at the top of `dist/react.js`; `check:package` fails if that is lost.
 - Lint: ESLint 10 flat config (`eslint.config.js`) with typescript-eslint and react-hooks.
 - CI: `.github/workflows/ci.yml` runs lint, `format:check`, type check, tests, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
 - `check:package` (`scripts/check-package.sh`) checks the package as the apps install it: `npm pack`, `publint --strict`, `attw --profile esm-only` (ESM-only, so the CommonJS resolutions are expected to fail), that `dist/react.js` starts with `"use client"` and that no browser entry (`index`, `react`, `supabase/client`) or chunk it imports reaches `next/headers`. Then it installs the tarball into a temporary copy of `fixtures/next-app`, type-checks and builds it, and checks that `NEXT_PUBLIC_SUPABASE_URL` is inlined into the browser bundle. The fixture has its own `package-lock.json`; after changing its `package.json`, run `npm install --package-lock-only --ignore-scripts` in `fixtures/next-app`. It needs network access.

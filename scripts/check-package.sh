@@ -27,8 +27,8 @@ echo "==> Bundle boundaries"
 mkdir "$work/unpacked"
 tar -xzf "$tarball" -C "$work/unpacked"
 dist="$work/unpacked/package/dist"
-# Next.js needs the directive at the top of the client entry; bundling drops it unless
-# tsup adds it back.
+# Next.js needs the directive at the top of the client entry. It comes from the top of
+# src/react.ts; esbuild keeps an entry file's directive, but not a directive in a shared chunk.
 if ! grep -qE '^"use client";?$' <(head -n 1 "$dist/react.js"); then
   echo "error: dist/react.js lost its \"use client\" directive" >&2
   exit 1

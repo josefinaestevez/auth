@@ -77,9 +77,55 @@ const supabase = createBrowserClient(undefined, {
 ```
 
 ```tsx
+// app/providers.tsx
 "use client";
+import { authCookieOptions } from "@josefinaestevez/auth";
 import { AuthProvider, useAuth } from "@josefinaestevez/auth/react";
+import type { User } from "@supabase/supabase-js";
+import type { ReactNode } from "react";
+
+// `initialUser` is the user the server already read (null for signed out), so the first render has no
+// loading flash. The browser still verifies it. `clientOptions` reach every browser client the provider makes;
+// the function form runs in the browser, where `window` exists (the provider is also rendered on the server).
+export function Providers({ children, user }: { children: ReactNode; user: User | null }) {
+  return (
+    <AuthProvider initialUser={user} clientOptions={() => ({ cookieOptions: authCookieOptions(window.location) })}>
+      {children}
+      <AuthModal />
+    </AuthProvider>
+  );
+}
+
+// The provider tracks the modal's state; the modal itself is yours.
+function AuthModal() {
+  const { isAuthModalOpen, closeAuthModal } = useAuth();
+  if (!isAuthModalOpen) return null;
+  return <dialog open>{/* sign-in form; call closeAuthModal() to dismiss */}</dialog>;
+}
+
+// Anywhere below it. The callback runs once, after the user signs in.
+function SaveButton({ save }: { save: () => void }) {
+  const { user, openAuthModal } = useAuth();
+  return <button onClick={() => (user ? save() : openAuthModal(save))}>Save</button>;
+}
 ```
+
+## Adopting it in Phase and Veyra
+
+Each app replaces its own copy with the package's:
+
+| Package                            | Phase                            | Veyra                            |
+| ---------------------------------- | -------------------------------- | -------------------------------- |
+| `safeRedirectPath`                 | `lib/safe-redirect.ts`           | `src/lib/safe-redirect.ts`       |
+| `getSupabaseConfig`                | `lib/supabase/config.ts`         | read inline from `process.env`   |
+| `authCookieOptions`                | `lib/supabase/cookie-options.ts` | none yet (always `Secure`)       |
+| `createAuthCallbackHandler`        | `app/auth/callback/route.ts`     | `src/app/auth/callback/route.ts` |
+| `updateSession` (`supabase/proxy`) | none yet                         | `src/proxy.ts`                   |
+| `AuthProvider` / `useAuth`         | `components/useAuthUser.ts`      | `src/contexts/AuthContext.tsx`   |
+
+Keep in the app what is specific to it: which routes the proxy matches, the error page behind `errorPath`, and the modal UI. Phase's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
+
+See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
 
 ## Environment variables
 
