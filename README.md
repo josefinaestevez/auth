@@ -9,7 +9,7 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 | Entry point                             | Exports                                                                                              | Where to use it                                   |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `@josefinaestevez/auth`                 | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)`, `authCookieOptions(url)` | Anywhere (no server- or browser-only code)        |
-| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)`                                                                       | Client Components                                 |
+| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?, options?)`                                                             | Client Components                                 |
 | `@josefinaestevez/auth/supabase/server` | `createServerClient(config?, options?)` (reads cookies with `next/headers`)                          | Server Components, Server Actions, Route Handlers |
 | `@josefinaestevez/auth/react`           | `AuthProvider`, `useAuth()` (built with `"use client"`)                                              | Client Components                                 |
 
