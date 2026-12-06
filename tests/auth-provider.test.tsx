@@ -16,7 +16,7 @@ const supabase = vi.hoisted(() => {
       return { data: { subscription: { unsubscribe: auth.unsubscribe } } };
     }),
   };
-  return { auth, state, createBrowserClient: vi.fn(() => ({ auth })) };
+  return { auth, state, createBrowserClient: vi.fn((_config?: unknown, _options?: unknown) => ({ auth })) };
 });
 vi.mock("../src/supabase/client", () => ({ createBrowserClient: supabase.createBrowserClient }));
 
@@ -213,4 +213,58 @@ it("throws a clear error when useAuth is used outside AuthProvider", () => {
     return null;
   }
   expect(() => render(<Orphan />)).toThrow("useAuth must be used inside AuthProvider");
+});
+
+describe("initialUser", () => {
+  const initial = { id: "server-user" } as never;
+
+  it("renders the server's user without loading", () => {
+    supabase.auth.getUser.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider initialUser={initial}>{children}</AuthProvider>,
+    });
+    expect(result.current.user).toEqual({ id: "server-user" });
+    expect(result.current.isLoadingAuth).toBe(false);
+  });
+
+  it("renders signed out without loading when the server knows there is no user", () => {
+    supabase.auth.getUser.mockReturnValue(new Promise(() => {}));
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider initialUser={null}>{children}</AuthProvider>,
+    });
+    expect(result.current.user).toBeNull();
+    expect(result.current.isLoadingAuth).toBe(false);
+  });
+
+  it("lets getUser replace it, for example after the session expired", async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider initialUser={initial}>{children}</AuthProvider>,
+    });
+    await waitFor(() => expect(result.current.user).toBeNull());
+  });
+
+  it("keeps it when getUser can't reach Supabase", async () => {
+    supabase.auth.getUser.mockRejectedValue(new Error("offline"));
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider initialUser={initial}>{children}</AuthProvider>,
+    });
+    await act(async () => {});
+    expect(result.current.user).toEqual({ id: "server-user" });
+  });
+});
+
+describe("clientOptions", () => {
+  const clientOptions = { cookieOptions: { secure: false } };
+
+  it("passes them to the browser client, including for sign-out", async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider clientOptions={clientOptions}>{children}</AuthProvider>,
+    });
+    await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    await act(() => result.current.signOut());
+    expect(supabase.createBrowserClient).toHaveBeenCalledTimes(2);
+    for (const call of supabase.createBrowserClient.mock.calls) expect(call[1]).toBe(clientOptions);
+  });
 });

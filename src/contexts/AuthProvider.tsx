@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { getSupabaseConfig } from "../config";
-import { createBrowserClient } from "../supabase/client";
+import { createBrowserClient, type BrowserClientOptions } from "../supabase/client";
 
 /** Delay before the after-sign-in callback, so the modal's close animation runs first. */
 export const AUTH_CALLBACK_DELAY_MS = 150;
@@ -21,14 +21,32 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+export interface AuthProviderProps {
+  children: ReactNode;
+  /**
+   * The user the server already knows (`null` for signed out), so the first render shows it instead of a
+   * loading state. The browser still checks it with `getUser()`; if that check can't reach Supabase, the
+   * initial user stays. Leave it out to start loading.
+   */
+  initialUser?: User | null;
+  /**
+   * Options for the browser client, such as `{ cookieOptions: authCookieOptions(window.location) }`.
+   * Read when the provider mounts; later changes are ignored.
+   */
+  clientOptions?: BrowserClientOptions;
+}
+
 /**
  * Tracks the signed-in user. Without Supabase settings it reports a signed-out user
  * instead of throwing, so apps where accounts are optional still render.
  */
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  // Without settings there's nothing to load. NEXT_PUBLIC_* values match on server and client.
-  const [isLoadingAuth, setIsLoadingAuth] = useState(() => getSupabaseConfig() !== null);
+export function AuthProvider({ children, initialUser, clientOptions }: AuthProviderProps) {
+  const [user, setUser] = useState<User | null>(initialUser ?? null);
+  // Without settings there's nothing to load, and a known initial user needs no loading state.
+  // NEXT_PUBLIC_* values match on server and client.
+  const [isLoadingAuth, setIsLoadingAuth] = useState(() => initialUser === undefined && getSupabaseConfig() !== null);
+  const clientOptionsRef = useRef(clientOptions);
+  const hadInitialUser = useRef(initialUser !== undefined);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const pendingCallback = useRef<(() => void) | null>(null);
 
@@ -41,16 +59,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
     let newerEventSeen = false;
     let callbackTimer: ReturnType<typeof setTimeout> | undefined;
-    const supabase = createBrowserClient(config);
+    const supabase = createBrowserClient(config, clientOptionsRef.current);
 
     supabase.auth
       .getUser()
       .then(({ data }) => {
         if (active && !newerEventSeen) setUser(data.user ?? null);
       })
-      // Offline or an expired session: treat as signed out rather than loading forever.
+      // Offline or an expired session: treat as signed out rather than loading forever, unless the server
+      // already told us who the user is and we just couldn't verify it.
       .catch(() => {
-        if (active && !newerEventSeen) setUser(null);
+        if (active && !newerEventSeen && !hadInitialUser.current) setUser(null);
       })
       .finally(() => {
         if (active) setIsLoadingAuth(false);
@@ -94,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Without settings nobody can be signed in, so there's nothing to sign out of.
     if (!config) return;
     // Supabase returns the error instead of throwing; surface it so a failed sign-out isn't reported as done.
-    const { error } = await createBrowserClient(config).auth.signOut();
+    const { error } = await createBrowserClient(config, clientOptionsRef.current).auth.signOut();
     if (error) throw error;
   }, []);
 
