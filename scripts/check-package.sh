@@ -36,7 +36,7 @@ fi
 # Only the server entry may import next/headers. Next.js tree-shakes unused exports,
 # so the fixture build alone wouldn't notice it leaking into a browser entry. Checks
 # each entry and the shared chunks it imports.
-for entry in index react supabase/client supabase/proxy; do
+for entry in index react supabase/client supabase/proxy supabase/callback; do
   file="$dist/$entry.js"
   dir="$(dirname "$file")"
   files=("$file")

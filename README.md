@@ -6,13 +6,14 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 
 ## What it contains
 
-| Entry point                             | Exports                                                                                              | Where to use it                                   |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `@josefinaestevez/auth`                 | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)`, `authCookieOptions(url)` | Anywhere (no server- or browser-only code)        |
-| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?, options?)`                                                             | Client Components                                 |
-| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?, options?)` (reads cookies with `next/headers`)                          | Server Components, Server Actions, Route Handlers |
-| `@josefinaestevez/auth/supabase/proxy`  | `updateSession(request, options?)`                                                                   | `proxy.ts` (`middleware.ts` before Next.js 16)    |
-| `@josefinaestevez/auth/react`           | `AuthProvider`, `useAuth()` (built with `"use client"`)                                              | Client Components                                 |
+| Entry point                               | Exports                                                                                              | Where to use it                                   |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `@josefinaestevez/auth`                   | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)`, `authCookieOptions(url)` | Anywhere (no server- or browser-only code)        |
+| `@josefinaestevez/auth/supabase/client`   | `createBrowserClient(config?, options?)`                                                             | Client Components                                 |
+| `@josefinaestevez/auth/supabase/server`   | `createServerClient(config?, options?)` (reads cookies with `next/headers`)                          | Server Components, Server Actions, Route Handlers |
+| `@josefinaestevez/auth/supabase/proxy`    | `updateSession(request, options?)`                                                                   | `proxy.ts` (`middleware.ts` before Next.js 16)    |
+| `@josefinaestevez/auth/supabase/callback` | `createAuthCallbackHandler(options?)`                                                                | `app/auth/callback/route.ts`                      |
+| `@josefinaestevez/auth/react`             | `AuthProvider`, `useAuth()` (built with `"use client"`)                                              | Client Components                                 |
 
 Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
 
@@ -21,13 +22,14 @@ Server-only code and client components live in separate entry points so neither 
 - **Client options:** both factories take an optional `options` argument, typed from `@supabase/ssr` and passed through as is (the server client keeps managing `cookies` itself). Pass `undefined` as `config` to keep using the environment.
 - **Cookie options:** `authCookieOptions({ protocol, hostname })` returns `{ secure: false }` for `http://localhost`, `127.0.0.1` and `[::1]` (browsers drop `Secure` cookies there) and `{ secure: true }` everywhere else.
 - **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`.
+- **Auth callback:** `createAuthCallbackHandler({ fallbackPath?, errorPath?, cookieOptions?, config? })` returns a `GET` handler that exchanges `?code=` for a session and redirects (303, relative `Location`, so the browser stays on the origin that holds the PKCE cookie) to the same-origin `?next=` path, or to `fallbackPath` (default `/`) when `next` is missing or unsafe. A missing code, missing settings or failed exchange goes to `errorPath` (default `/?auth_error=1`) without saying why. Responses are `private, no-store` with `Referrer-Policy: no-referrer`. `cookieOptions` defaults to `authCookieOptions(request.nextUrl)`.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
 ## Install
 
 ```bash
 npm i @josefinaestevez/auth
-# peer dependencies (next is needed only for ./supabase/server and ./supabase/proxy)
+# peer dependencies (next is needed only for ./supabase/server, ./supabase/proxy and ./supabase/callback)
 npm i @supabase/ssr @supabase/supabase-js react next
 ```
 
@@ -54,6 +56,13 @@ export function proxy(request: NextRequest) {
 // Every route that reads the session on the server needs the refresh. This skips static files; narrow it
 // to your session-reading routes to save the Supabase round trip on public pages.
 export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"] };
+```
+
+```ts
+// app/auth/callback/route.ts
+import { createAuthCallbackHandler } from "@josefinaestevez/auth/supabase/callback";
+
+export const GET = createAuthCallbackHandler({ errorPath: "/?auth_error=1" });
 ```
 
 ```ts

@@ -15,6 +15,7 @@ export default defineConfig([
       "supabase/client": "src/supabase/client.ts",
       "supabase/server": "src/supabase/server.ts",
       "supabase/proxy": "src/supabase/proxy.ts",
+      "supabase/callback": "src/supabase/callback.ts",
     },
   },
   {

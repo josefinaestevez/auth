@@ -28,6 +28,10 @@
       "types": "./dist/supabase/proxy.d.ts",
       "default": "./dist/supabase/proxy.js"
     },
+    "./supabase/callback": {
+      "types": "./dist/supabase/callback.d.ts",
+      "default": "./dist/supabase/callback.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
