@@ -32,7 +32,8 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
   const { fallbackPath = "/", errorPath = "/?auth_error=1" } = options;
 
   return async function GET(request: NextRequest): Promise<NextResponse> {
-    const response = new NextResponse(null, { status: 303 });
+    // Collects what the exchange sets; only sent on success, so a failed exchange never sets cookies.
+    const exchanged = new NextResponse(null, { status: 303 });
     const code = request.nextUrl.searchParams.get("code");
     const config = options.config ?? getSupabaseConfig();
     let success = false;
@@ -47,8 +48,8 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
         cookies: {
           getAll: () => request.cookies.getAll(),
           setAll(cookiesToSet, headers) {
-            cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-            Object.entries(headers ?? {}).forEach(([name, value]) => response.headers.set(name, value));
+            cookiesToSet.forEach(({ name, value, options: cookie }) => exchanged.cookies.set(name, value, cookie));
+            Object.entries(headers ?? {}).forEach(([name, value]) => exchanged.headers.set(name, value));
           },
         },
       });
@@ -61,9 +62,11 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
       }
     }
 
-    // `safeRedirectPath` answers "/" for anything unsafe, so "/" means "use the fallback".
-    const next = safeRedirectPath(request.nextUrl.searchParams.get("next"));
-    response.headers.set("Location", success ? (next === "/" ? fallbackPath : next) : errorPath);
+    // `safeRedirectPath` answers "/" for anything unsafe, so only an explicit "/" is kept as written.
+    const rawNext = request.nextUrl.searchParams.get("next");
+    const next = safeRedirectPath(rawNext);
+    const response = success ? exchanged : new NextResponse(null, { status: 303 });
+    response.headers.set("Location", success ? (next === "/" && rawNext !== "/" ? fallbackPath : next) : errorPath);
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     return response;

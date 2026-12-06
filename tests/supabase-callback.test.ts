@@ -120,6 +120,7 @@ describe("return path", () => {
     expect((await handler(request("?code=abc"))).headers.get("location")).toBe("/journal");
     expect((await handler(request("?code=abc&next=//evil.com"))).headers.get("location")).toBe("/journal");
     expect((await handler(request("?code=abc&next=/chart"))).headers.get("location")).toBe("/chart");
+    expect((await handler(request("?code=abc&next=/"))).headers.get("location")).toBe("/");
   });
 });
 
@@ -135,6 +136,16 @@ describe("errors", () => {
       expect(response.headers.get("cache-control")).toBe("private, no-store");
       expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     }
+  });
+
+  it("sends no cookies when the exchange fails", async () => {
+    mocks.exchangeCodeForSession.mockImplementationOnce(async () => {
+      lastOptions().cookies.setAll([{ name: "sb-token", value: "", options: { maxAge: 0 } }], {});
+      return { error: new Error("failed") };
+    });
+    const response = await GET(request("?code=abc"));
+    expect(response.cookies.getAll()).toEqual([]);
+    expect(response.headers.get("location")).toBe("/?auth_error=1");
   });
 
   it("goes to errorPath without contacting Supabase when there is no code or no settings", async () => {
