@@ -24,6 +24,10 @@
       "types": "./dist/supabase/server.d.ts",
       "default": "./dist/supabase/server.js"
     },
+    "./supabase/proxy": {
+      "types": "./dist/supabase/proxy.d.ts",
+      "default": "./dist/supabase/proxy.js"
+    },
     "./react": {
       "types": "./dist/react.d.ts",
       "default": "./dist/react.js"
