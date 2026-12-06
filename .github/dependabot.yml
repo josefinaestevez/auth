@@ -21,3 +21,16 @@ updates:
         update-types:
           - minor
           - patch
+
+  # The fixture app that `check:package` builds against the packed package.
+  - package-ecosystem: npm
+    directory: /fixtures/next-app
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

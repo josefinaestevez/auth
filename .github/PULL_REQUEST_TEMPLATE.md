@@ -6,5 +6,6 @@
 
 - [ ] CI passes (`lint`, `format:check`, `typecheck`, `build`, `test`)
 - [ ] Docs updated if behaviour changed
+- [ ] Changeset added (`npm run changeset`) if the published package changes
 
 Closes #
