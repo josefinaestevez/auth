@@ -27,8 +27,12 @@ const signIn = (id = "user-1") => act(() => supabase.state.listener?.("SIGNED_IN
 /** Lets a test settle a getUser() promise after an auth event has already arrived. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
 }
 
 beforeEach(() => {
@@ -88,6 +92,29 @@ describe("loading", () => {
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
     expect(result.current.user).toBeNull();
   });
+
+  it("keeps the event's user when getUser fails after an auth event", async () => {
+    const pending = deferred<never>();
+    supabase.auth.getUser.mockReturnValue(pending.promise);
+    const { result } = renderHook(useAuth, { wrapper });
+    signIn("user-1");
+    await act(async () => pending.reject(new Error("offline")));
+    await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    expect(result.current.user).toEqual({ id: "user-1" });
+  });
+
+  it.each(["TOKEN_REFRESHED", "USER_UPDATED", "PASSWORD_RECOVERY"])(
+    "lets getUser override a %s event that arrives first",
+    async (event) => {
+      const pending = deferred<{ data: { user: null } }>();
+      supabase.auth.getUser.mockReturnValue(pending.promise);
+      const { result } = renderHook(useAuth, { wrapper });
+      act(() => supabase.state.listener?.(event, { user: { id: "stale" } }));
+      await act(async () => pending.resolve({ data: { user: null } }));
+      await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+      expect(result.current.user).toBeNull();
+    }
+  );
 
   it("lets getUser override the unverified INITIAL_SESSION", async () => {
     const pending = deferred<{ data: { user: null } }>();

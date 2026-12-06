@@ -37,8 +37,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!config) return;
 
     let active = true;
-    // Set by any event other than INITIAL_SESSION. Such an event is newer than the getUser() call
-    // below, so a late getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
+    // Set by SIGNED_IN or SIGNED_OUT. Such an event is newer than the getUser() call below, so a late
+    // getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
     let newerEventSeen = false;
     let callbackTimer: ReturnType<typeof setTimeout> | undefined;
     const supabase = createBrowserClient(config);
@@ -60,8 +60,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      // INITIAL_SESSION comes from local storage and isn't verified; getUser() stays authoritative over it.
-      if (event !== "INITIAL_SESSION") newerEventSeen = true;
+      // Other events (INITIAL_SESSION, TOKEN_REFRESHED, USER_UPDATED...) don't mean the user changed, and
+      // INITIAL_SESSION comes from unverified local storage, so getUser() stays authoritative over them.
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") newerEventSeen = true;
       setUser(session?.user ?? null);
       if (session?.user && pendingCallback.current) {
         const callback = pendingCallback.current;
