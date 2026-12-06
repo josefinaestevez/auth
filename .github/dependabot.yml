@@ -1,0 +1,36 @@
+version: 2
+updates:
+  # Workflow actions (actions/checkout, lychee-action, ...).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore"
+
+  # npm: one grouped PR per month for minor and patch updates. Major versions
+  # (the framework, ESLint, TypeScript) arrive as their own PRs, to review one by one.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The fixture app that `check:package` builds against the packed package.
+  - package-ecosystem: npm
+    directory: /fixtures/next-app
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore"
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

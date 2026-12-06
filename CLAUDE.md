@@ -17,12 +17,14 @@ npm run build       # tsup (clears dist/ first)
 npm test            # vitest run
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint .
+npm run format      # prettier --write .
+npm run format:check  # prettier --check . (also runs in CI)
 npm run check:package  # pack, publint, attw, bundle boundaries, then build fixtures/next-app against the tarball
 ```
 
 - Build: `tsup.config.ts` emits ESM and type declarations. The React entry gets a `"use client"` banner, because bundling drops module directives.
 - Lint: ESLint 10 flat config (`eslint.config.js`) with typescript-eslint and react-hooks.
-- CI: `.github/workflows/ci.yml` runs lint, type check, tests, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
+- CI: `.github/workflows/ci.yml` runs lint, `format:check`, type check, tests, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
 - `check:package` (`scripts/check-package.sh`) checks the package as the apps install it: `npm pack`, `publint --strict`, `attw --profile esm-only` (ESM-only, so the CommonJS resolutions are expected to fail), that `dist/react.js` starts with `"use client"` and that no browser entry (`index`, `react`, `supabase/client`) or chunk it imports reaches `next/headers`. Then it installs the tarball into a temporary copy of `fixtures/next-app`, type-checks and builds it, and checks that `NEXT_PUBLIC_SUPABASE_URL` is inlined into the browser bundle. The fixture has its own `package-lock.json`; after changing its `package.json`, run `npm install --package-lock-only --ignore-scripts` in `fixtures/next-app`. It needs network access.
 - Dependencies are pinned exactly (`.npmrc`: `save-exact=true`).
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
@@ -45,7 +47,7 @@ tests/                    Vitest tests (*.test.ts, *.test.tsx)
 ## Conventions
 
 - Entry points keep server-only code (`./supabase/server`) and client components (`./react`) out of the wrong bundles; the root entry stays isomorphic. Add new entry points to `exports` in `package.json` and to `tsup.config.ts`.
-- Double quotes and semicolons; JSDoc comments explain security-relevant behaviour.
+- Prettier (shared config from `project-template`: double quotes, semicolons, es5 trailing commas, 120 columns); JSDoc comments explain security-relevant behaviour.
 - `noUnusedLocals` and `noUnusedParameters` are on.
 - Security-sensitive helpers (redirects, sessions) need tests in `tests/`.
 - Commit messages: Conventional Commits (`fix: ...`, `test: ...`, `chore: ...`).
@@ -57,6 +59,6 @@ Claude Code commands live in `.claude/commands/`:
 
 - `/qa-feature <description>`: run before every deploy.
 - `/qa-app`: full QA pass before releases or sharing the project.
-- `/codebase-audit [path]`: periodic code-quality review.
+- `/codebase-audit [path]`: senior-level audit with prioritized findings, saved to `docs/codebase-audit.md` (run `npm run format` on the report before committing it).
 
 Reports are saved in `docs/codebase-audit.md` and `docs/qa/`.

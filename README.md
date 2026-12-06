@@ -6,12 +6,12 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 
 ## What it contains
 
-| Entry point | Exports | Where to use it |
-|---|---|---|
-| `@josefinaestevez/auth` | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)` | Anywhere (no server- or browser-only code) |
-| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)` | Client Components |
-| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?)` (reads cookies with `next/headers`) | Server Components, Server Actions, Route Handlers |
-| `@josefinaestevez/auth/react` | `AuthProvider`, `useAuth()` (built with `"use client"`) | Client Components |
+| Entry point                             | Exports                                                                    | Where to use it                                   |
+| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- |
+| `@josefinaestevez/auth`                 | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)` | Anywhere (no server- or browser-only code)        |
+| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)`                                             | Client Components                                 |
+| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?)` (reads cookies with `next/headers`)          | Server Components, Server Actions, Route Handlers |
+| `@josefinaestevez/auth/react`           | `AuthProvider`, `useAuth()` (built with `"use client"`)                    | Client Components                                 |
 
 Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
 
@@ -33,7 +33,9 @@ npm i @supabase/ssr @supabase/supabase-js react next
 import { createServerClient } from "@josefinaestevez/auth/supabase/server";
 
 const supabase = await createServerClient();
-const { data: { user } } = await supabase.auth.getUser();
+const {
+  data: { user },
+} = await supabase.auth.getUser();
 ```
 
 ```tsx
