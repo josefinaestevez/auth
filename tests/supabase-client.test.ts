@@ -16,12 +16,18 @@ afterEach(() => {
 
 it("creates the client with the configured URL and key", () => {
   expect(createBrowserClient()).toEqual({ kind: "browser" });
-  expect(ssr.createBrowserClient).toHaveBeenCalledWith("https://project.supabase.co", "sb_publishable_x");
+  expect(ssr.createBrowserClient).toHaveBeenCalledWith("https://project.supabase.co", "sb_publishable_x", undefined);
 });
 
 it("uses an explicit config over the environment", () => {
   createBrowserClient({ url: "https://other.supabase.co", key: "other" });
-  expect(ssr.createBrowserClient).toHaveBeenCalledWith("https://other.supabase.co", "other");
+  expect(ssr.createBrowserClient).toHaveBeenCalledWith("https://other.supabase.co", "other", undefined);
+});
+
+it("passes options through to @supabase/ssr", () => {
+  const options = { cookieOptions: { secure: false }, auth: { detectSessionInUrl: false } };
+  createBrowserClient(undefined, options);
+  expect(ssr.createBrowserClient).toHaveBeenCalledWith("https://project.supabase.co", "sb_publishable_x", options);
 });
 
 it("throws a clear error instead of passing undefined when not configured", () => {

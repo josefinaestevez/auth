@@ -6,7 +6,9 @@ type CookieMethods = {
 };
 
 const mocks = vi.hoisted(() => ({
-  createServerClient: vi.fn((_url: string, _key: string, _options: { cookies: CookieMethods }) => ({ kind: "server" })),
+  createServerClient: vi.fn(
+    (_url: string, _key: string, _options: { cookies: CookieMethods; [key: string]: unknown }) => ({ kind: "server" })
+  ),
   cookieStore: { getAll: vi.fn(() => [{ name: "sb-token", value: "t" }]), set: vi.fn() },
 }));
 vi.mock("@supabase/ssr", () => ({ createServerClient: mocks.createServerClient }));
@@ -53,6 +55,13 @@ it("ignores the error Next.js throws when a Server Component sets cookies", asyn
   });
   const cookies = await cookieMethods();
   expect(() => cookies.setAll([{ name: "a", value: "1", options: {} }])).not.toThrow();
+});
+
+it("passes options through, but keeps its own cookie handlers", async () => {
+  await createServerClient(undefined, { cookieOptions: { secure: false }, auth: { detectSessionInUrl: false } });
+  const [, , options] = mocks.createServerClient.mock.calls[0];
+  expect(options).toMatchObject({ cookieOptions: { secure: false }, auth: { detectSessionInUrl: false } });
+  expect(options.cookies.getAll()).toEqual([{ name: "sb-token", value: "t" }]);
 });
 
 it("throws before reading cookies when Supabase isn't configured", async () => {
