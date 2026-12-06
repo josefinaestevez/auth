@@ -18,6 +18,6 @@
     "skipLibCheck": true,
     "plugins": [{ "name": "next" }]
   },
-  "include": ["next-env.d.ts", "app", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
+  "include": ["next-env.d.ts", "app", "proxy.ts", ".next/types/**/*.ts", ".next/dev/types/**/*.ts"],
   "exclude": ["node_modules"]
 }
