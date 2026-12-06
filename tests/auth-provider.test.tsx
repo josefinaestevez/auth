@@ -24,6 +24,12 @@ import { AUTH_CALLBACK_DELAY_MS, AuthProvider, useAuth } from "../src/contexts/A
 
 const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
 const signIn = (id = "user-1") => act(() => supabase.state.listener?.("SIGNED_IN", { user: { id } }));
+/** Lets a test settle a getUser() promise after an auth event has already arrived. */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.supabase.co");
@@ -47,9 +53,48 @@ describe("loading", () => {
     expect(result.current.user).toEqual({ id: "user-1" });
   });
 
-  it("ends signed out when getUser fails", async () => {
-    supabase.auth.getUser.mockRejectedValue(new Error("offline"));
+  it("ends signed out when getUser fails, without an unhandled rejection", async () => {
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      supabase.auth.getUser.mockRejectedValue(new Error("offline"));
+      const { result } = renderHook(useAuth, { wrapper });
+      await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+      expect(result.current.user).toBeNull();
+      // Unhandled rejections are reported after the microtask queue drains.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", unhandled);
+    }
+  });
+
+  it("keeps the user from an auth event that arrives before getUser resolves", async () => {
+    const pending = deferred<{ data: { user: null } }>();
+    supabase.auth.getUser.mockReturnValue(pending.promise);
     const { result } = renderHook(useAuth, { wrapper });
+    signIn("user-1");
+    await act(async () => pending.resolve({ data: { user: null } }));
+    await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    expect(result.current.user).toEqual({ id: "user-1" });
+  });
+
+  it("keeps a sign-out from another tab that arrives before getUser resolves", async () => {
+    const pending = deferred<{ data: { user: { id: string } } }>();
+    supabase.auth.getUser.mockReturnValue(pending.promise);
+    const { result } = renderHook(useAuth, { wrapper });
+    act(() => supabase.state.listener?.("SIGNED_OUT", null));
+    await act(async () => pending.resolve({ data: { user: { id: "user-1" } } }));
+    await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    expect(result.current.user).toBeNull();
+  });
+
+  it("lets getUser override the unverified INITIAL_SESSION", async () => {
+    const pending = deferred<{ data: { user: null } }>();
+    supabase.auth.getUser.mockReturnValue(pending.promise);
+    const { result } = renderHook(useAuth, { wrapper });
+    act(() => supabase.state.listener?.("INITIAL_SESSION", { user: { id: "stale" } }));
+    await act(async () => pending.resolve({ data: { user: null } }));
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
     expect(result.current.user).toBeNull();
   });
@@ -106,10 +151,19 @@ describe("auth modal", () => {
   });
 });
 
-it("signs out through Supabase", async () => {
-  const { result } = renderHook(useAuth, { wrapper });
-  await act(() => result.current.signOut());
-  expect(supabase.auth.signOut).toHaveBeenCalledOnce();
+describe("signOut", () => {
+  it("signs out through Supabase", async () => {
+    const { result } = renderHook(useAuth, { wrapper });
+    await act(() => result.current.signOut());
+    expect(supabase.auth.signOut).toHaveBeenCalledOnce();
+  });
+
+  it("rejects with the error Supabase returns", async () => {
+    const error = new Error("network down");
+    supabase.auth.signOut.mockResolvedValueOnce({ error } as never);
+    const { result } = renderHook(useAuth, { wrapper });
+    await expect(act(() => result.current.signOut())).rejects.toBe(error);
+  });
 });
 
 it("unsubscribes and cancels a pending callback on unmount", async () => {
