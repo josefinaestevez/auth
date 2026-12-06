@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
-import { getSupabaseConfig } from "../config";
+import { getSupabaseConfig, type SupabaseConfig } from "../config";
 import { createBrowserClient, type BrowserClientOptions } from "../supabase/client";
 
 /** Delay before the after-sign-in callback, so the modal's close animation runs first. */
@@ -26,14 +26,16 @@ export interface AuthProviderProps {
   /**
    * The user the server already knows (`null` for signed out), so the first render shows it instead of a
    * loading state. The browser still checks it with `getUser()`; if that check can't reach Supabase, the
-   * initial user stays. Leave it out to start loading.
+   * initial user stays. Leave it out to start loading. Read when the provider mounts: to give it a different
+   * user later, remount it with a `key`.
    */
   initialUser?: User | null;
   /**
-   * Options for the browser client, such as `{ cookieOptions: authCookieOptions(window.location) }`.
+   * Options for the browser client. Pass a function when they need browser globals, because the provider
+   * is also rendered on the server: `() => ({ cookieOptions: authCookieOptions(window.location) })`.
    * Read when the provider mounts; later changes are ignored.
    */
-  clientOptions?: BrowserClientOptions;
+  clientOptions?: BrowserClientOptions | (() => BrowserClientOptions);
 }
 
 /**
@@ -46,6 +48,10 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
   // NEXT_PUBLIC_* values match on server and client.
   const [isLoadingAuth, setIsLoadingAuth] = useState(() => initialUser === undefined && getSupabaseConfig() !== null);
   const clientOptionsRef = useRef(clientOptions);
+  const browserClient = (config: SupabaseConfig) => {
+    const options = clientOptionsRef.current;
+    return createBrowserClient(config, typeof options === "function" ? options() : options);
+  };
   const hadInitialUser = useRef(initialUser !== undefined);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const pendingCallback = useRef<(() => void) | null>(null);
@@ -59,12 +65,15 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
     // getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
     let newerEventSeen = false;
     let callbackTimer: ReturnType<typeof setTimeout> | undefined;
-    const supabase = createBrowserClient(config, clientOptionsRef.current);
+    const supabase = browserClient(config);
 
     supabase.auth
       .getUser()
-      .then(({ data }) => {
-        if (active && !newerEventSeen) setUser(data.user ?? null);
+      .then(({ data, error }) => {
+        if (!active || newerEventSeen) return;
+        // supabase-js reports an unreachable Supabase as a resolved error, not a rejection.
+        if (error?.name === "AuthRetryableFetchError" && hadInitialUser.current) return;
+        setUser(data.user ?? null);
       })
       // Offline or an expired session: treat as signed out rather than loading forever, unless the server
       // already told us who the user is and we just couldn't verify it.
@@ -113,7 +122,7 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
     // Without settings nobody can be signed in, so there's nothing to sign out of.
     if (!config) return;
     // Supabase returns the error instead of throwing; surface it so a failed sign-out isn't reported as done.
-    const { error } = await createBrowserClient(config, clientOptionsRef.current).auth.signOut();
+    const { error } = await browserClient(config).auth.signOut();
     if (error) throw error;
   }, []);
 

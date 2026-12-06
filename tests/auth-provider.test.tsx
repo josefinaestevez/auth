@@ -244,7 +244,18 @@ describe("initialUser", () => {
     await waitFor(() => expect(result.current.user).toBeNull());
   });
 
-  it("keeps it when getUser can't reach Supabase", async () => {
+  it("keeps it when getUser resolves with a retryable fetch error, as supabase-js does offline", async () => {
+    const error = Object.assign(new Error("offline"), { name: "AuthRetryableFetchError" });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null }, error });
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider initialUser={initial}>{children}</AuthProvider>,
+    });
+    await waitFor(() => expect(supabase.auth.getUser).toHaveBeenCalled());
+    await act(async () => {});
+    expect(result.current.user).toEqual({ id: "server-user" });
+  });
+
+  it("keeps it when getUser rejects", async () => {
     supabase.auth.getUser.mockRejectedValue(new Error("offline"));
     const { result } = renderHook(useAuth, {
       wrapper: ({ children }) => <AuthProvider initialUser={initial}>{children}</AuthProvider>,
@@ -255,6 +266,17 @@ describe("initialUser", () => {
 });
 
 describe("clientOptions", () => {
+  it("calls a function form in the browser, once per client", async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: null } });
+    const options = { cookieOptions: { secure: false } };
+    const factory = vi.fn(() => options);
+    const { result } = renderHook(useAuth, {
+      wrapper: ({ children }) => <AuthProvider clientOptions={factory}>{children}</AuthProvider>,
+    });
+    await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    expect(supabase.createBrowserClient.mock.calls[0][1]).toBe(options);
+  });
+
   const clientOptions = { cookieOptions: { secure: false } };
 
   it("passes them to the browser client, including for sign-out", async () => {
