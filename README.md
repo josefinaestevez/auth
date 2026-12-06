@@ -6,17 +6,19 @@ Extracted from Veyra so both apps share one auth implementation instead of dupli
 
 ## What it contains
 
-| Entry point                             | Exports                                                                    | Where to use it                                   |
-| --------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------- |
-| `@josefinaestevez/auth`                 | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)` | Anywhere (no server- or browser-only code)        |
-| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)`                                             | Client Components                                 |
-| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?)` (reads cookies with `next/headers`)          | Server Components, Server Actions, Route Handlers |
-| `@josefinaestevez/auth/react`           | `AuthProvider`, `useAuth()` (built with `"use client"`)                    | Client Components                                 |
+| Entry point                             | Exports                                                                                              | Where to use it                                   |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `@josefinaestevez/auth`                 | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)`, `authCookieOptions(url)` | Anywhere (no server- or browser-only code)        |
+| `@josefinaestevez/auth/supabase/client` | `createBrowserClient(config?)`                                                                       | Client Components                                 |
+| `@josefinaestevez/auth/supabase/server` | `createServerClient(config?, options?)` (reads cookies with `next/headers`)                          | Server Components, Server Actions, Route Handlers |
+| `@josefinaestevez/auth/react`           | `AuthProvider`, `useAuth()` (built with `"use client"`)                                              | Client Components                                 |
 
 Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
 
 - **Settings:** `getSupabaseConfig()` returns `{ url, key }` from the environment, or `null` when they're missing (useful when accounts are optional). `requireSupabaseConfig()` throws a clear error instead. Both client factories use the environment unless they're given a config.
 - **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback that runs once after sign-in. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
+- **Client options:** both factories take an optional `options` argument, typed from `@supabase/ssr` and passed through as is (the server client keeps managing `cookies` itself). Pass `undefined` as `config` to keep using the environment.
+- **Cookie options:** `authCookieOptions({ protocol, hostname })` returns `{ secure: false }` for `http://localhost`, `127.0.0.1` and `[::1]` (browsers drop `Secure` cookies there) and `{ secure: true }` everywhere else.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
 ## Install
@@ -36,6 +38,17 @@ const supabase = await createServerClient();
 const {
   data: { user },
 } = await supabase.auth.getUser();
+```
+
+```ts
+import { authCookieOptions } from "@josefinaestevez/auth";
+import { createBrowserClient } from "@josefinaestevez/auth/supabase/client";
+
+// Plain-http localhost gets non-Secure cookies; the session is read from the server callback, not the URL.
+const supabase = createBrowserClient(undefined, {
+  cookieOptions: authCookieOptions(window.location),
+  auth: { detectSessionInUrl: false },
+});
 ```
 
 ```tsx
