@@ -63,7 +63,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "0.18.5",
-    "@changesets/cli": "3.0.3",
+    "@changesets/cli": "3.1.0",
     "@eslint/js": "10.0.1",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.120.0",
