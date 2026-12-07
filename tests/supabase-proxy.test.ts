@@ -94,8 +94,40 @@ it("works with an @supabase/ssr that passes no headers to setAll", async () => {
   expect(response.cookies.get("sb-token")?.value).toBe("new");
 });
 
-it("throws a clear error when Supabase isn't configured", async () => {
+it("passes the request through untouched when Supabase isn't configured, warning once", async () => {
   vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
-  await expect(updateSession(request())).rejects.toThrow(/Supabase is not configured/);
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  await updateSession(request());
+  const response = await updateSession(request());
+  expect(warn).toHaveBeenCalledOnce();
+  expect(warn.mock.calls[0]?.[0]).toMatch(/not configured/);
+  warn.mockRestore();
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(response.cookies.getAll()).toEqual([]);
   expect(mocks.createServerClient).not.toHaveBeenCalled();
+});
+
+it("still uses an explicit config when the environment has none", async () => {
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "");
+  await updateSession(request(), { config: { url: "https://other.supabase.co", key: "other" } });
+  expect(mocks.createServerClient).toHaveBeenCalledWith("https://other.supabase.co", "other", expect.anything());
+});
+
+it("defaults to Secure cookies, and non-Secure on plain-http localhost", async () => {
+  await updateSession(request());
+  expect(lastOptions().cookieOptions).toEqual({ secure: true });
+  mocks.createServerClient.mockClear();
+  await updateSession(new NextRequest("http://localhost:3000/journal"));
+  expect(lastOptions().cookieOptions).toEqual({ secure: false });
+});
+
+it("merges cookieOptions over the default, so only an explicit secure turns it off", async () => {
+  await updateSession(request(), { cookieOptions: { domain: "app.example", secure: undefined } });
+  expect(lastOptions().cookieOptions).toEqual({ secure: true, domain: "app.example" });
+});
+
+it("is Secure in production even for a plain-http localhost request (a TLS proxy in front)", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  await updateSession(new NextRequest("http://localhost:3000/journal"));
+  expect(lastOptions().cookieOptions).toEqual({ secure: true });
 });

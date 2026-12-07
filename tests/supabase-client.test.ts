@@ -35,3 +35,21 @@ it("throws a clear error instead of passing undefined when not configured", () =
   expect(() => createBrowserClient()).toThrow(/Supabase is not configured/);
   expect(ssr.createBrowserClient).not.toHaveBeenCalled();
 });
+
+it("in the browser, defaults to Secure cookies and merges cookieOptions over that", () => {
+  vi.stubGlobal("window", { location: new URL("https://app.example/journal") });
+  try {
+    createBrowserClient(undefined, { cookieOptions: { domain: "app.example" }, auth: { detectSessionInUrl: false } });
+    expect(ssr.createBrowserClient).toHaveBeenLastCalledWith("https://project.supabase.co", "sb_publishable_x", {
+      cookieOptions: { secure: true, domain: "app.example" },
+      auth: { detectSessionInUrl: false },
+    });
+    vi.stubGlobal("window", { location: new URL("http://localhost:3000/") });
+    createBrowserClient();
+    expect(ssr.createBrowserClient).toHaveBeenLastCalledWith("https://project.supabase.co", "sb_publishable_x", {
+      cookieOptions: { secure: false },
+    });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

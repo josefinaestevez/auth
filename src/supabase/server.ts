@@ -1,6 +1,7 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { requireSupabaseConfig, type SupabaseConfig } from "../config";
+import { resolveCookieOptions } from "../cookie-options";
 
 /**
  * Options for `@supabase/ssr`'s server client. `cookies` is managed here, so it can't be passed.
@@ -10,7 +11,8 @@ export type ServerClientOptions = Omit<NonNullable<Parameters<typeof createSupab
 /**
  * Supabase client for Server Components, Server Actions and Route Handlers, backed by the
  * request's cookies. Uses the environment's settings unless `config` is given.
- * `options` is passed to `@supabase/ssr`, for example `{ cookieOptions: authCookieOptions(url) }`.
+ * `options` is passed to `@supabase/ssr`; cookies are `Secure` unless `options.cookieOptions` sets
+ * `secure: false` (outside production, also on plain http; see `resolveCookieOptions`).
  */
 export async function createServerClient(config?: SupabaseConfig, options?: ServerClientOptions) {
   const { url, key } = requireSupabaseConfig(config);
@@ -18,6 +20,7 @@ export async function createServerClient(config?: SupabaseConfig, options?: Serv
 
   return createSupabaseServerClient(url, key, {
     ...options,
+    cookieOptions: resolveCookieOptions(await requestProtocol(), options?.cookieOptions),
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -31,4 +34,14 @@ export async function createServerClient(config?: SupabaseConfig, options?: Serv
       },
     },
   });
+}
+
+/**
+ * The request's protocol, from the `X-Forwarded-Proto` header Next.js forwards. Only read outside
+ * production (production is always `Secure`), so a missing header counts as plain http, as local
+ * development usually is.
+ */
+async function requestProtocol(): Promise<Pick<URL, "protocol">> {
+  const forwarded = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  return { protocol: forwarded ? `${forwarded}:` : "http:" };
 }

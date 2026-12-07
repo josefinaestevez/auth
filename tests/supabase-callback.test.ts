@@ -171,11 +171,16 @@ describe("cookie options", () => {
     expect(lastOptions().cookieOptions).toEqual({ secure: false });
   });
 
-  it("takes an object or a function of the request URL", async () => {
+  it("takes an object or a function of the request URL, merged over the default so cookies stay Secure", async () => {
     await createAuthCallbackHandler({ cookieOptions: { sameSite: "strict" } })(request("?code=abc"));
-    expect(lastOptions().cookieOptions).toEqual({ sameSite: "strict" });
+    expect(lastOptions().cookieOptions).toEqual({ secure: true, sameSite: "strict" });
     mocks.createServerClient.mockClear();
     await createAuthCallbackHandler({ cookieOptions: (url) => ({ domain: url.hostname }) })(request("?code=abc"));
-    expect(lastOptions().cookieOptions).toEqual({ domain: "app.example" });
+    expect(lastOptions().cookieOptions).toEqual({ secure: true, domain: "app.example" });
+  });
+
+  it("lets an explicit secure win", async () => {
+    await createAuthCallbackHandler({ cookieOptions: { secure: false } })(request("?code=abc"));
+    expect(lastOptions().cookieOptions).toEqual({ secure: false });
   });
 });

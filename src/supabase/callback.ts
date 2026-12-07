@@ -1,7 +1,7 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig, type SupabaseConfig } from "../config";
-import { authCookieOptions } from "../cookie-options";
+import { resolveCookieOptions } from "../cookie-options";
 import { safeRedirectPath } from "../safe-redirect";
 import type { ServerClientOptions } from "./server";
 
@@ -12,7 +12,10 @@ export interface AuthCallbackOptions {
   fallbackPath?: string;
   /** Where to go when the code is missing or the exchange fails. Default `/?auth_error=1`. */
   errorPath?: string;
-  /** Cookie options, or a function of the request URL. Default `authCookieOptions(request.nextUrl)`. */
+  /**
+   * Cookie options, or a function of the request URL. Cookies are `Secure` unless you set `secure: false`
+   * (outside production, also on plain http; see `resolveCookieOptions`).
+   */
   cookieOptions?: CookieOptions | ((url: URL) => CookieOptions);
   /** Supabase settings; defaults to the environment's. */
   config?: SupabaseConfig;
@@ -39,10 +42,9 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
     let success = false;
 
     if (code && config) {
-      const cookieOptions =
-        typeof options.cookieOptions === "function"
-          ? options.cookieOptions(request.nextUrl)
-          : (options.cookieOptions ?? authCookieOptions(request.nextUrl));
+      const custom =
+        typeof options.cookieOptions === "function" ? options.cookieOptions(request.nextUrl) : options.cookieOptions;
+      const cookieOptions = resolveCookieOptions(request.nextUrl, custom);
       const supabase = createSupabaseServerClient(config.url, config.key, {
         cookieOptions,
         cookies: {
