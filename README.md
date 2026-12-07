@@ -141,4 +141,4 @@ CI (`.github/workflows/ci.yml`) runs lint, type check, tests, build and `check:p
 
 ## Releasing
 
-Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow opens a "Version Packages" PR; merging it publishes to npm with trusted publishing and creates the GitHub release.
+Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow opens a "Version Packages" PR; merging it publishes to npm with trusted publishing (no npm token in the repo) and a provenance attestation, which npm checks against `repository` in `package.json`, and creates the GitHub release.
