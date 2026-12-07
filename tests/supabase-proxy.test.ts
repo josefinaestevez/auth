@@ -21,6 +21,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+  // Puts back console spies even when an assertion failed before their mockRestore().
+  vi.restoreAllMocks();
 });
 
 const request = () => new NextRequest("https://app.example/journal", { headers: { cookie: "sb-token=old" } });

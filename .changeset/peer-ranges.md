@@ -1,5 +1,5 @@
 ---
-"@josefinaestevez/auth": patch
+"@josefinaestevez/auth": minor
 ---
 
-Supported versions: Node 26 or newer (`engines`), and peer ranges that stop before untested majors (`@supabase/ssr` `>=0.5.0 <1`, `next` `>=15.0.0 <17`).
+Supported versions are now the ones the package is tested on: Node 26 or newer (`engines`), `next` `>=16.0.0 <17` and `@supabase/ssr` `>=0.12.0 <0.13`. Each range widens once the test app builds against the new version.
