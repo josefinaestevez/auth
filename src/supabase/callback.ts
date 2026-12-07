@@ -12,7 +12,10 @@ export interface AuthCallbackOptions {
   fallbackPath?: string;
   /** Where to go when the code is missing or the exchange fails. Default `/?auth_error=1`. */
   errorPath?: string;
-  /** Cookie options, or a function of the request URL. Default `authCookieOptions(request.nextUrl)`. */
+  /**
+   * Cookie options, or a function of the request URL, merged over `authCookieOptions(request.nextUrl)`: cookies
+   * stay `Secure` (except on plain-http localhost) unless you set `secure` yourself.
+   */
   cookieOptions?: CookieOptions | ((url: URL) => CookieOptions);
   /** Supabase settings; defaults to the environment's. */
   config?: SupabaseConfig;
@@ -39,10 +42,9 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
     let success = false;
 
     if (code && config) {
-      const cookieOptions =
-        typeof options.cookieOptions === "function"
-          ? options.cookieOptions(request.nextUrl)
-          : (options.cookieOptions ?? authCookieOptions(request.nextUrl));
+      const custom =
+        typeof options.cookieOptions === "function" ? options.cookieOptions(request.nextUrl) : options.cookieOptions;
+      const cookieOptions = { ...authCookieOptions(request.nextUrl), ...custom };
       const supabase = createSupabaseServerClient(config.url, config.key, {
         cookieOptions,
         cookies: {

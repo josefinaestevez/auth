@@ -20,9 +20,9 @@ Server-only code and client components live in separate entry points so neither 
 - **Settings:** `getSupabaseConfig()` returns `{ url, key }` from the environment, or `null` when they're missing (useful when accounts are optional). `requireSupabaseConfig()` throws a clear error instead. Both client factories use the environment unless they're given a config.
 - **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback that runs once after sign-in. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
 - **Client options:** both factories take an optional `options` argument, typed from `@supabase/ssr` and passed through as is (the server client keeps managing `cookies` itself). Pass `undefined` as `config` to keep using the environment.
-- **Cookie options:** `authCookieOptions({ protocol, hostname })` returns `{ secure: false }` for `http://localhost`, `127.0.0.1` and `[::1]` (browsers drop `Secure` cookies there) and `{ secure: true }` everywhere else.
-- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`.
-- **Auth callback:** `createAuthCallbackHandler({ fallbackPath?, errorPath?, cookieOptions?, config? })` returns a `GET` handler that exchanges `?code=` for a session and redirects (303, relative `Location`, so the browser stays on the origin that holds the PKCE cookie) to the same-origin `?next=` path, or to `fallbackPath` (default `/`) when `next` is missing or unsafe. A missing code, missing settings or failed exchange goes to `errorPath` (default `/?auth_error=1`) without saying why. Responses are `private, no-store` with `Referrer-Policy: no-referrer`. `cookieOptions` defaults to `authCookieOptions(request.nextUrl)`.
+- **Cookie options:** `authCookieOptions({ protocol, hostname })` returns `{ secure: false }` for `http://localhost`, `127.0.0.1` and `[::1]` (browsers drop `Secure` cookies there) and `{ secure: true }` everywhere else. Every helper uses it as the default for the current URL (`updateSession` and the callback the request's, the browser client `window.location`, the server client the request's `Host` and `X-Forwarded-Proto`), and merges the `cookieOptions` you pass over it: session cookies are `Secure` unless you set `secure: false` yourself.
+- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`. Without Supabase settings it passes the request through untouched.
+- **Auth callback:** `createAuthCallbackHandler({ fallbackPath?, errorPath?, cookieOptions?, config? })` returns a `GET` handler that exchanges `?code=` for a session and redirects (303, relative `Location`, so the browser stays on the origin that holds the PKCE cookie) to the same-origin `?next=` path, or to `fallbackPath` (default `/`) when `next` is missing or unsafe. A missing code, missing settings or failed exchange goes to `errorPath` (default `/?auth_error=1`) without saying why. Responses are `private, no-store` with `Referrer-Policy: no-referrer`. `cookieOptions` are merged over `authCookieOptions(request.nextUrl)`.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
 ## Install
@@ -66,30 +66,25 @@ export const GET = createAuthCallbackHandler({ errorPath: "/?auth_error=1" });
 ```
 
 ```ts
-import { authCookieOptions } from "@josefinaestevez/auth";
 import { createBrowserClient } from "@josefinaestevez/auth/supabase/client";
 
-// Plain-http localhost gets non-Secure cookies; the session is read from the server callback, not the URL.
-const supabase = createBrowserClient(undefined, {
-  cookieOptions: authCookieOptions(window.location),
-  auth: { detectSessionInUrl: false },
-});
+// Cookies are Secure except on plain-http localhost; the session is read from the server callback, not the URL.
+const supabase = createBrowserClient(undefined, { auth: { detectSessionInUrl: false } });
 ```
 
 ```tsx
 // app/providers.tsx
 "use client";
-import { authCookieOptions } from "@josefinaestevez/auth";
 import { AuthProvider, useAuth } from "@josefinaestevez/auth/react";
 import type { User } from "@supabase/supabase-js";
 import type { ReactNode } from "react";
 
 // `initialUser` is the user the server already read (null for signed out), so the first render has no
-// loading flash. The browser still verifies it. `clientOptions` reach every browser client the provider makes;
-// the function form runs in the browser, where `window` exists (the provider is also rendered on the server).
+// loading flash. The browser still verifies it. `clientOptions` (optional) reach every browser client the
+// provider makes; the function form runs in the browser, where `window` exists.
 export function Providers({ children, user }: { children: ReactNode; user: User | null }) {
   return (
-    <AuthProvider initialUser={user} clientOptions={() => ({ cookieOptions: authCookieOptions(window.location) })}>
+    <AuthProvider initialUser={user} clientOptions={() => ({ auth: { detectSessionInUrl: false } })}>
       {children}
       <AuthModal />
     </AuthProvider>

@@ -1,12 +1,16 @@
 import { createServerClient as createSupabaseServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { requireSupabaseConfig, type SupabaseConfig } from "../config";
+import { getSupabaseConfig, type SupabaseConfig } from "../config";
+import { authCookieOptions } from "../cookie-options";
 import type { ServerClientOptions } from "./server";
 
 export interface UpdateSessionOptions {
   /** Supabase settings; defaults to the environment's. */
   config?: SupabaseConfig;
-  /** Passed to `@supabase/ssr`, for example `authCookieOptions(request.nextUrl)`. */
+  /**
+   * Passed to `@supabase/ssr`, merged over `authCookieOptions(request.nextUrl)`, so cookies stay `Secure`
+   * (except on plain-http localhost) unless you set `secure` yourself.
+   */
   cookieOptions?: ServerClientOptions["cookieOptions"];
 }
 
@@ -19,17 +23,22 @@ export interface UpdateSessionOptions {
  * It calls `getUser()`, which also verifies the session with Supabase, and ignores its result: a failed
  * refresh leaves the request signed out, and each route decides what to do about that. The app decides
  * which routes run this through its `matcher`; any route that reads the session on the server needs it.
+ *
+ * Without Supabase settings (no `config` and none in the environment) it passes the request through
+ * untouched, so apps where accounts are optional keep working.
  */
 export async function updateSession(request: NextRequest, options: UpdateSessionOptions = {}): Promise<NextResponse> {
-  const { url, key } = requireSupabaseConfig(options.config);
+  const config = options.config ?? getSupabaseConfig();
   let response = NextResponse.next({ request });
+  if (!config) return response;
+  const { url, key } = config;
   // setAll can run more than once per request (a refresh, then chunk cleanup), so keep everything
   // it has set and replay it onto each new response.
   const setCookies: { name: string; value: string; cookieOptions: object }[] = [];
   const setHeaders: Record<string, string> = {};
 
   const supabase = createSupabaseServerClient(url, key, {
-    cookieOptions: options.cookieOptions,
+    cookieOptions: { ...authCookieOptions(request.nextUrl), ...options.cookieOptions },
     cookies: {
       getAll() {
         return request.cookies.getAll();

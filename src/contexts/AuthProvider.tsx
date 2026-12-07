@@ -32,7 +32,8 @@ export interface AuthProviderProps {
   initialUser?: User | null;
   /**
    * Options for the browser client. Pass a function when they need browser globals, because the provider
-   * is also rendered on the server: `() => ({ cookieOptions: authCookieOptions(window.location) })`.
+   * is also rendered on the server: `() => ({ auth: { detectSessionInUrl: false } })`. Cookies are `Secure`
+   * by default (see `createBrowserClient`).
    * Read when the provider mounts; later changes are ignored.
    */
   clientOptions?: BrowserClientOptions | (() => BrowserClientOptions);
