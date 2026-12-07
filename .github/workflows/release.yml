@@ -16,21 +16,26 @@ jobs:
   # third-party fixture app, which must not see the release job's tokens.
   check-package:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Exact npm, the same in ci.yml and release.yml; bump them together.
+      - run: npm install -g npm@11.21.3
+      # No dependency install scripts (see the release job).
+      - run: npm ci --ignore-scripts
       # Blocks publishing if the packed package is broken (exports, types, bundles).
       - run: npm run check:package
 
   release:
     needs: check-package
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write # commit the version bump and push tags
       pull-requests: write # open the "Version Packages" PR
@@ -39,11 +44,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
           registry-url: https://registry.npmjs.org
-      # Trusted publishing needs npm 11.5.1 or newer; Node 26 ships npm 11.
-      - run: npm ci
+      # Trusted publishing needs npm 11.5.1 or newer.
+      # Exact npm, the same in ci.yml and release.yml; bump them together.
+      - run: npm install -g npm@11.21.3
+      # --ignore-scripts: this job holds id-token and contents: write, so no dependency's
+      # install script may run here. Only esbuild and fsevents (macOS only) declare one,
+      # and neither is needed: esbuild's binary comes as an optional @esbuild/<platform>
+      # package (if it went missing, the build would fail).
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
@@ -58,6 +69,3 @@ jobs:
           pr-title: "Version Packages"
           commit-message: "Version Packages"
           create-github-releases: true
-        env:
-          # npm only generates provenance for packages built from public repos; this repo is private.
-          NPM_CONFIG_PROVENANCE: "false"

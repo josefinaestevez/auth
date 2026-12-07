@@ -15,15 +15,19 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      # Exact npm, the same in ci.yml and release.yml; bump them together.
+      - run: npm install -g npm@11.21.3
+      # No dependency install scripts, as in release.yml (see the comment there).
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
