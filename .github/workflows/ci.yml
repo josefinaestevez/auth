@@ -31,7 +31,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run typecheck
-      - run: npm test
+      # Runs the tests with coverage; fails below the thresholds in vitest.config.mts.
+      - run: npm run test:coverage
       - run: npm run build
       # publint + attw on the packed tarball, bundle checks, then a Next.js fixture app built against it.
       - run: npm run check:package
