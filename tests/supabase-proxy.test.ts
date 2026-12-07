@@ -21,6 +21,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+  // Puts back console spies even when an assertion failed before their mockRestore().
+  vi.restoreAllMocks();
 });
 
 const request = () => new NextRequest("https://app.example/journal", { headers: { cookie: "sb-token=old" } });
@@ -105,6 +107,19 @@ it("passes the request through untouched when Supabase isn't configured, warning
   expect(response.headers.get("x-middleware-next")).toBe("1");
   expect(response.cookies.getAll()).toEqual([]);
   expect(mocks.createServerClient).not.toHaveBeenCalled();
+});
+
+it("logs the missing configuration as an error in production", async () => {
+  // A fresh module, since the warning is logged once per process.
+  vi.resetModules();
+  const { updateSession: fresh } = await import("../src/supabase/proxy");
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "");
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
+  await fresh(request());
+  expect(error).toHaveBeenCalledOnce();
+  expect(error.mock.calls[0]?.[0]).toMatch(/not configured/);
+  error.mockRestore();
 });
 
 it("still uses an explicit config when the environment has none", async () => {

@@ -34,3 +34,6 @@ dist/
 
 # Claude Code (local settings only; .claude/commands/ is committed)
 .claude/settings.local.json
+
+# Coverage reports (npm run test:coverage)
+coverage/

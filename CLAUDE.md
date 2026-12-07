@@ -15,6 +15,7 @@
 npm install
 npm run build       # tsup (clears dist/ first)
 npm test            # vitest run
+npm run test:coverage  # vitest with coverage (CI; fails below the thresholds in vitest.config.mts)
 npm run typecheck   # tsc --noEmit
 npm run lint        # eslint .
 npm run format      # prettier --write .
@@ -24,9 +25,10 @@ npm run check:package  # pack, publint, attw, bundle boundaries, then build fixt
 
 - Build: `tsup.config.ts` emits ESM and type declarations. All entries build together and share chunks. `"use client"` is at the top of `src/react.ts`, which esbuild keeps at the top of `dist/react.js`; `check:package` fails if that is lost.
 - Lint: ESLint 10 flat config (`eslint.config.js`) with typescript-eslint and react-hooks.
-- CI: `.github/workflows/ci.yml` runs lint, `format:check`, type check, tests, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
+- CI: `.github/workflows/ci.yml` runs lint, `format:check`, type check, tests with coverage, build and `check:package` on every PR. The Release workflow runs `check:package` in a separate read-only job before publishing.
 - `check:package` (`scripts/check-package.sh`) checks the package as the apps install it: `npm pack`, `publint --strict`, `attw --profile esm-only` (ESM-only, so the CommonJS resolutions are expected to fail), that `dist/react.js` starts with `"use client"` and that no browser entry (`index`, `react`, `supabase/client`) or chunk it imports reaches `next/headers`. Then it installs the tarball into a temporary copy of `fixtures/next-app`, type-checks and builds it, and checks that `NEXT_PUBLIC_SUPABASE_URL` is inlined into the browser bundle. The fixture has its own `package-lock.json`; after changing its `package.json`, run `npm install --package-lock-only --ignore-scripts` in `fixtures/next-app`. It needs network access.
 - Dependencies are pinned exactly (`.npmrc`: `save-exact=true`).
+- Supported versions: `engines.node` matches `.nvmrc` (`@types/node` follows it, so the type check only accepts APIs that exist there). Peer ranges cover only what the fixture builds against: `next` `>=16.0.0 <17` and `@supabase/ssr` `>=0.12.0 <0.13` (a 0.x minor can break, so it counts as a major). Widen a range, and bump the fixture with it, only after `check:package` passes on the new version.
 - Workflows read Node from `.nvmrc` and pin npm exactly (`npm install -g npm@11.21.3`, in `ci.yml` and both `release.yml` jobs; bump them together). Every dependency install there is `npm ci --ignore-scripts` (the global npm install is npm itself, not a dependency), so no dependency's install script runs next to the release job's publish token; a local `npm install` still runs them, and a new dependency that needs one must be checked first. Releases carry npm provenance (checked against `repository`). Dependabot waits 7 days (`cooldown`) and leaves `@types/node` majors for a Node bump.
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 

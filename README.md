@@ -29,7 +29,7 @@ Server-only code and client components live in separate entry points so neither 
 
 ```bash
 npm i @josefinaestevez/auth
-# peer dependencies (next is needed only for ./supabase/server, ./supabase/proxy and ./supabase/callback)
+# Node 26 or newer; peer dependencies (next is needed only for ./supabase/server, ./supabase/proxy and ./supabase/callback)
 npm i @supabase/ssr @supabase/supabase-js react next
 ```
 
@@ -133,11 +133,12 @@ See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
 npm run build          # tsup: ESM + type declarations in dist/
 npm run check:package  # pack, publint, attw, bundle boundaries, Next.js fixture build
 npm test               # vitest
+npm run test:coverage  # vitest with coverage; fails below the thresholds
 npm run typecheck      # tsc --noEmit
 npm run lint           # eslint
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, type check, tests, build and `check:package` on every PR and push to `main`.
+CI (`.github/workflows/ci.yml`) runs lint, type check, tests with coverage, build and `check:package` on every PR and push to `main`.
 
 ## Releasing
 
