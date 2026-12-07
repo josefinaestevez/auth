@@ -59,6 +59,9 @@ Claude Code commands live in `.claude/commands/`:
 
 - `/qa-feature <description>`: run before every deploy.
 - `/qa-app`: full QA pass before releases or sharing the project.
-- `/codebase-audit [path]`: senior-level audit with prioritized findings, saved to `docs/codebase-audit.md` (run `npm run format` on the report before committing it).
+- `/codebase-audit [path]`: periodic review of code quality, security and scalability.
+- `/readme [focus]`: check the README against the code and rewrite it.
 
 Reports are saved in `docs/codebase-audit.md` and `docs/qa/`.
+
+Findings we keep from these commands become GitHub issues labelled `P0` (exploitable now or breaks the app), `P1` or `P2`; fixes close them (`Closes #N`).
