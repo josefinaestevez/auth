@@ -16,17 +16,17 @@ An interviewer would notice:
 
 ## 2. Findings
 
-| ID | Issue | Area | Finding | Location | Severity | Effort |
-| --- | ----- | | ----------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------- | ------ |
-| A1 | #43 | Security | Session cookies are only `Secure` when the app passes `cookieOptions`; only the callback defaults to it | `src/supabase/proxy.ts:31`, `client.ts`, `server.ts` | Med | S |
-| A2 | #44 | Security | CI and the release job run dependency install scripts (the release job holds publish and write tokens) | `.github/workflows/ci.yml:26`, `release.yml:27,46` | Med | S |
-| A3 | #45 | Security | Dependabot has no cooldown and no `@types/node` major ignore | `.github/dependabot.yml` | Low | S |
-| A4 | #46 | Release | Provenance is turned off with a stale "this repo is private" comment; `package.json` has no `repository` | `release.yml:62-63`, `package.json` | Med | S |
-| A5 | #47 | Release | Never published: the Version Packages PR (#24) has waited since the first changeset; apps don't use it | #24, `README.md:28-34,113-126` | High | M |
-| A6 | #48 | Scalability | `updateSession` throws on every request when Supabase isn't configured | `src/supabase/proxy.ts:24` | Low | S |
-| A7 | #49 | Testing | No coverage measurement or threshold (ui has one) | `vitest.config.mts` | Low | S |
-| A8 | #50 | Scalability | Open-ended peer ranges (`@supabase/ssr >=0.5.0`, `next >=15.0.0`) accept future majors untested | `package.json` `peerDependencies` | Low | S |
-| A9 | #51 | CI | CI hard-codes `node-version: 26` instead of `.nvmrc`, and has no `timeout-minutes` | `.github/workflows/ci.yml:16-25` | Low | S |
+| ID  | Issue | Area        | Finding                                                                                                  | Location                                             | Severity | Effort |
+| --- | ----- | ----------- | -------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | -------- | ------ |
+| A1  | #43   | Security    | Session cookies are only `Secure` when the app passes `cookieOptions`; only the callback defaults to it  | `src/supabase/proxy.ts:31`, `client.ts`, `server.ts` | Med      | S      |
+| A2  | #44   | Security    | CI and the release job run dependency install scripts (the release job holds publish and write tokens)   | `.github/workflows/ci.yml:26`, `release.yml:27,46`   | Med      | S      |
+| A3  | #45   | Security    | Dependabot has no cooldown and no `@types/node` major ignore                                             | `.github/dependabot.yml`                             | Low      | S      |
+| A4  | #46   | Release     | Provenance is turned off with a stale "this repo is private" comment; `package.json` has no `repository` | `release.yml:62-63`, `package.json`                  | Med      | S      |
+| A5  | #47   | Release     | Never published: the Version Packages PR (#24) has waited since the first changeset; apps don't use it   | #24, `README.md:28-34,113-126`                       | High     | M      |
+| A6  | #48   | Scalability | `updateSession` throws on every request when Supabase isn't configured                                   | `src/supabase/proxy.ts:24`                           | Low      | S      |
+| A7  | #49   | Testing     | No coverage measurement or threshold (ui has one)                                                        | `vitest.config.mts`                                  | Low      | S      |
+| A8  | #50   | Scalability | Open-ended peer ranges (`@supabase/ssr >=0.5.0`, `next >=15.0.0`) accept future majors untested          | `package.json` `peerDependencies`                    | Low      | S      |
+| A9  | #51   | CI          | CI hard-codes `node-version: 26` instead of `.nvmrc`, and has no `timeout-minutes`                       | `.github/workflows/ci.yml:16-25`                     | Low      | S      |
 
 ## 3. Details
 
