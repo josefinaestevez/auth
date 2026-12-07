@@ -79,17 +79,17 @@ describe("cookie options", () => {
   it.each([
     [{ host: "app.example", "x-forwarded-proto": "https" }, true],
     [{ host: "app.example" }, true],
-    // A real host over http stays Secure; only loopback is relaxed.
-    [{ host: "app.example", "x-forwarded-proto": "http" }, true],
+    [{ host: "localhost:3000" }, true],
     [{ host: "localhost:3000", "x-forwarded-proto": "http" }, false],
-    [{ host: "localhost:3000" }, false],
-    [{ host: "127.0.0.1:3000" }, false],
-    [{ host: "[::1]:3000" }, false],
-    [{ host: "localhost:3000", "x-forwarded-proto": "https" }, true],
-    [{ "x-forwarded-host": "app.example", host: "localhost:3000", "x-forwarded-proto": "https, http" }, true],
-    [{}, true],
-  ])("headers %o give secure: %s", async (headers, secure) => {
+    [{ host: "192.168.1.5:3000", "x-forwarded-proto": "HTTP" }, false],
+    [{ host: "app.example", "x-forwarded-proto": "https, http" }, true],
+  ])("outside production, headers %o give secure: %s", async (headers, secure) => {
     expect(await optionsFor(headers)).toEqual({ secure });
+  });
+
+  it("is always Secure in production, even for plain http behind a proxy", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await optionsFor({ host: "localhost:3000", "x-forwarded-proto": "http" })).toEqual({ secure: true });
   });
 
   it("merges cookieOptions over the default, so only an explicit secure turns it off", async () => {

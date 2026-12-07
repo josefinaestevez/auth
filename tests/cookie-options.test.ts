@@ -1,5 +1,5 @@
-import { expect, it } from "vitest";
-import { authCookieOptions } from "../src/cookie-options";
+import { afterEach, expect, it, vi } from "vitest";
+import { authCookieOptions, resolveCookieOptions } from "../src/cookie-options";
 
 it.each([
   ["http://localhost:3000", false],
@@ -10,4 +10,37 @@ it.each([
   ["http://app.example", true],
 ])("sets the secure cookie flag for %s to %s", (url, secure) => {
   expect(authCookieOptions(new URL(url))).toEqual({ secure });
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+const https = { protocol: "https:" };
+const http = { protocol: "http:" };
+
+it("is Secure over https and, outside production, not over plain http on any host", () => {
+  expect(resolveCookieOptions(https)).toEqual({ secure: true });
+  expect(resolveCookieOptions(http)).toEqual({ secure: false });
+  expect(resolveCookieOptions({ protocol: "HTTP:" })).toEqual({ secure: false });
+});
+
+it("is always Secure in production unless the caller turns it off", () => {
+  vi.stubEnv("NODE_ENV", "production");
+  expect(resolveCookieOptions(http)).toEqual({ secure: true });
+  expect(resolveCookieOptions(http, { secure: false })).toEqual({ secure: false });
+});
+
+it("keeps the caller's other options and treats secure: undefined as not set", () => {
+  vi.stubEnv("NODE_ENV", "production");
+  expect(resolveCookieOptions(https, { domain: "app.example", secure: undefined })).toEqual({
+    domain: "app.example",
+    secure: true,
+  });
+  const strict: { sameSite: "strict"; secure?: boolean } = { sameSite: "strict" };
+  expect(resolveCookieOptions(https, strict)).toEqual({ sameSite: "strict", secure: true });
+});
+
+it("authCookieOptions ignores case", () => {
+  expect(authCookieOptions({ protocol: "HTTP:", hostname: "LOCALHOST" })).toEqual({ secure: false });
 });
