@@ -37,10 +37,11 @@ export async function createServerClient(config?: SupabaseConfig, options?: Serv
 }
 
 /**
- * The request's protocol, from the `X-Forwarded-Proto` header Next.js forwards (`https:` when missing).
- * Only matters outside production, where plain http turns `Secure` off for local development.
+ * The request's protocol, from the `X-Forwarded-Proto` header Next.js forwards. Only read outside
+ * production (production is always `Secure`), so a missing header counts as plain http, as local
+ * development usually is.
  */
 async function requestProtocol(): Promise<Pick<URL, "protocol">> {
   const forwarded = (await headers()).get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-  return { protocol: forwarded ? `${forwarded}:` : "https:" };
+  return { protocol: forwarded ? `${forwarded}:` : "http:" };
 }

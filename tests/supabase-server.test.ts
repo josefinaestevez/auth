@@ -78,8 +78,8 @@ describe("cookie options", () => {
 
   it.each([
     [{ host: "app.example", "x-forwarded-proto": "https" }, true],
-    [{ host: "app.example" }, true],
-    [{ host: "localhost:3000" }, true],
+    [{ host: "app.example" }, false],
+    [{ host: "localhost:3000" }, false],
     [{ host: "localhost:3000", "x-forwarded-proto": "http" }, false],
     [{ host: "192.168.1.5:3000", "x-forwarded-proto": "HTTP" }, false],
     [{ host: "app.example", "x-forwarded-proto": "https, http" }, true],
@@ -93,7 +93,7 @@ describe("cookie options", () => {
   });
 
   it("merges cookieOptions over the default, so only an explicit secure turns it off", async () => {
-    expect(await optionsFor({ host: "app.example" }, { domain: "app.example" })).toEqual({
+    expect(await optionsFor({ host: "app.example", "x-forwarded-proto": "https" }, { domain: "app.example" })).toEqual({
       secure: true,
       domain: "app.example",
     });

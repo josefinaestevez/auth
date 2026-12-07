@@ -44,3 +44,18 @@ it("keeps the caller's other options and treats secure: undefined as not set", (
 it("authCookieOptions ignores case", () => {
   expect(authCookieOptions({ protocol: "HTTP:", hostname: "LOCALHOST" })).toEqual({ secure: false });
 });
+
+it("authCookieOptions is always Secure in production", () => {
+  vi.stubEnv("NODE_ENV", "production");
+  expect(authCookieOptions({ protocol: "http:", hostname: "localhost" })).toEqual({ secure: true });
+});
+
+it("works without a process global (a bundle without Next.js)", () => {
+  vi.stubGlobal("process", undefined);
+  try {
+    expect(resolveCookieOptions({ protocol: "https:" })).toEqual({ secure: true });
+    expect(authCookieOptions({ protocol: "http:", hostname: "localhost" })).toEqual({ secure: false });
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

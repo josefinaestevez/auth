@@ -74,7 +74,9 @@ let warned = false;
 function warnUnconfigured() {
   if (warned) return;
   warned = true;
-  console.warn(
+  // An error in production, where a missing setting usually means a broken deployment.
+  const log = process.env.NODE_ENV === "production" ? console.error : console.warn;
+  log(
     "[@josefinaestevez/auth] updateSession: Supabase is not configured (NEXT_PUBLIC_SUPABASE_URL and " +
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY), so sessions are not refreshed. Ignore this if accounts are optional."
   );

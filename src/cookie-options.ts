@@ -1,15 +1,18 @@
+/** Whether this is a production build. Guarded: a bundle without Next.js may not define `process`. */
+function isProduction(): boolean {
+  return typeof process !== "undefined" && process.env.NODE_ENV === "production";
+}
+
 /**
- * Cookie options for Supabase auth cookies. They are `Secure` everywhere except plain `http://` on a
- * loopback host, because browsers drop `Secure` cookies on `http://localhost`, which would break sign-in
- * in local development. Anything else (a real host over `http://`, or `https://` anywhere) stays `Secure`.
- *
- * The package's clients, `updateSession` and the auth callback already apply the same rule themselves
- * (see `resolveCookieOptions`); use this for a Supabase client you create yourself.
+ * Cookie options for Supabase auth cookies, for a Supabase client you create yourself (the package's
+ * clients, `updateSession` and the auth callback already apply `resolveCookieOptions`). `Secure` always in
+ * production, whatever the URL (a TLS proxy may forward to `http://localhost`); outside production `Secure`
+ * except plain `http://` on a loopback host, where browsers drop `Secure` cookies.
  */
 export function authCookieOptions({ protocol, hostname }: Pick<URL, "protocol" | "hostname">) {
   const host = hostname.toLowerCase();
   const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  return { secure: protocol.toLowerCase() !== "http:" || !loopback };
+  return { secure: isProduction() || protocol.toLowerCase() !== "http:" || !loopback };
 }
 
 /**
@@ -23,7 +26,6 @@ export function resolveCookieOptions<T extends { secure?: boolean }>(
   origin: Pick<URL, "protocol">,
   custom?: T
 ): T & { secure: boolean } {
-  const production = process.env.NODE_ENV === "production";
-  const secure = custom?.secure ?? (production || origin.protocol.toLowerCase() !== "http:");
+  const secure = custom?.secure ?? (isProduction() || origin.protocol.toLowerCase() !== "http:");
   return { ...(custom as T), secure };
 }
