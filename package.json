@@ -1,6 +1,6 @@
 {
   "name": "@josefinaestevez/auth",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shared Supabase auth package for Veyra and Phase: browser/server client factories, AuthProvider/useAuth context, and safe-redirect sanitizer.",
   "license": "MIT",
   "author": "Josefina Estevez",
