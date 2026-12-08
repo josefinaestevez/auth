@@ -177,7 +177,7 @@ docs/       codebase audit
 
 ## Releasing
 
-Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow opens a "Version Packages" PR; merging it publishes to npm with trusted publishing (no npm token in the repo) and a provenance attestation, which npm checks against `repository` in `package.json`, and creates the GitHub release.
+Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow first runs lint, type check, tests with coverage and `check:package` in a read-only job; only if they pass does the release job open a "Version Packages" PR; merging it publishes to npm with trusted publishing (no npm token in the repo) and a provenance attestation, which npm checks against `repository` in `package.json`, and creates the GitHub release.
 
 No version has been released yet; the pending changes are in `.changeset/`.
 
