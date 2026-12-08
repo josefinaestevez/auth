@@ -12,9 +12,10 @@ permissions:
   contents: read
 
 jobs:
-  # Runs in its own job with read-only permissions: it installs and builds the
-  # third-party fixture app, which must not see the release job's tokens.
-  check-package:
+  # Every check runs here, with read-only permissions: lint, type check and tests run
+  # third-party tools, and check:package installs and builds the fixture app. None of
+  # them may see the release job's tokens.
+  checks:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -29,11 +30,15 @@ jobs:
       - run: npm install -g npm@11.21.3
       # No dependency install scripts (see the release job).
       - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
       # Blocks publishing if the packed package is broken (exports, types, bundles).
       - run: npm run check:package
 
+  # Only versions, builds and publishes; skipped if any check above fails.
   release:
-    needs: check-package
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -55,11 +60,9 @@ jobs:
       # and neither is needed: esbuild's binary comes as an optional @esbuild/<platform>
       # package (if it went missing, the build would fail).
       - run: npm ci --ignore-scripts
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run test:coverage
       # With pending changesets: opens or updates the "Version Packages" PR.
       # After that PR is merged: publishes the new version to npm and tags it.
+      # The build happens during publishing, through the prepack script.
       - uses: changesets/action@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
         with:
           # v2 only reads the token from this input, not from the GITHUB_TOKEN env var.
