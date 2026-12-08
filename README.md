@@ -1,8 +1,15 @@
 # @josefinaestevez/auth
 
-Shared Supabase authentication package used by [Veyra](https://github.com/josefinaestevez/veyra) and [Phase](https://github.com/josefinaestevez/phase).
+Shared Supabase authentication for my Next.js apps: client factories, session refresh, the auth callback route and a React auth context.
 
-Extracted from Veyra so both apps share one auth implementation instead of duplicating Supabase client factories, the auth context, and the auth callback logic.
+It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Phase](https://github.com/josefinaestevez/phase) can share one implementation. **Neither app uses it yet, and it isn't published to npm** ([#47](https://github.com/josefinaestevez/auth/issues/47)).
+
+## Stack
+
+- TypeScript (strict), published as ESM with type declarations, built with tsup.
+- React 19 and Next.js 16 (Next.js is an optional peer).
+- Supabase through `@supabase/ssr` 0.12 and `@supabase/supabase-js` 2.
+- Tests with Vitest; releases with Changesets.
 
 ## What it contains
 
@@ -21,17 +28,32 @@ Server-only code and client components live in separate entry points so neither 
 - **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback that runs once after sign-in. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
 - **Client options:** both factories take an optional `options` argument, typed from `@supabase/ssr` and passed through as is (the server client keeps managing `cookies` itself). Pass `undefined` as `config` to keep using the environment.
 - **Cookie options:** session cookies are `Secure` by default in every helper. In production always (a TLS proxy may forward to `http://localhost`); outside production they follow the URL's protocol (`updateSession` and the callback use the request URL, the browser client `window.location`, the server client `X-Forwarded-Proto`), so local development over plain http works on localhost, a LAN IP or a `.test` domain. The `cookieOptions` you pass are kept; only an explicit `secure: false` turns `Secure` off. `authCookieOptions({ protocol, hostname })` is for Supabase clients you create yourself: always `Secure` in production, and outside it `Secure` except plain-http loopback. A production build served over plain http (no TLS) needs `cookieOptions: { secure: false }`.
-- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`. Without Supabase settings it passes the request through untouched and warns once.
+- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`. Without Supabase settings it passes the request through untouched and logs once (an error in production, a warning elsewhere).
 - **Auth callback:** `createAuthCallbackHandler({ fallbackPath?, errorPath?, cookieOptions?, config? })` returns a `GET` handler that exchanges `?code=` for a session and redirects (303, relative `Location`, so the browser stays on the origin that holds the PKCE cookie) to the same-origin `?next=` path, or to `fallbackPath` (default `/`) when `next` is missing or unsafe. A missing code, missing settings or failed exchange goes to `errorPath` (default `/?auth_error=1`) without saying why. Responses are `private, no-store` with `Referrer-Policy: no-referrer`. See Cookie options above for `cookieOptions`.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
-## Install
+## Getting started
+
+You need Node 26 or newer (`.nvmrc`).
 
 ```bash
-npm i @josefinaestevez/auth
-# Node 26 or newer; peer dependencies (next is needed only for ./supabase/server, ./supabase/proxy and ./supabase/callback)
-npm i @supabase/ssr @supabase/supabase-js react next
+npm install
+npm run build
 ```
+
+There is no app to run; `npm run dev` rebuilds on change.
+
+To try it in an app before the first release, run `npm pack` here and install the tarball there, with the peer dependencies (`next` is needed only for `./supabase/server`, `./supabase/proxy` and `./supabase/callback`):
+
+```bash
+npm i /path/to/josefinaestevez-auth-0.1.0.tgz
+npm i @supabase/ssr@0.12 @supabase/supabase-js react next
+```
+
+The app sets these environment variables (the package has no `.env` file of its own):
+
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`, used when the publishable key isn't set)
 
 ## Usage
 
@@ -107,39 +129,58 @@ function SaveButton({ save }: { save: () => void }) {
 
 ## Adopting it in Phase and Veyra
 
-Each app replaces its own copy with the package's:
+Not done yet. Each app would replace its own code with the package's:
 
-| Package                            | Phase                            | Veyra                            |
-| ---------------------------------- | -------------------------------- | -------------------------------- |
-| `safeRedirectPath`                 | `lib/safe-redirect.ts`           | `src/lib/safe-redirect.ts`       |
-| `getSupabaseConfig`                | `lib/supabase/config.ts`         | read inline from `process.env`   |
-| `authCookieOptions`                | `lib/supabase/cookie-options.ts` | none yet (always `Secure`)       |
-| `createAuthCallbackHandler`        | `app/auth/callback/route.ts`     | `src/app/auth/callback/route.ts` |
-| `updateSession` (`supabase/proxy`) | none yet                         | `src/proxy.ts`                   |
-| `AuthProvider` / `useAuth`         | `components/useAuthUser.ts`      | `src/contexts/AuthContext.tsx`   |
+| Package                            | Phase                            | Veyra                                |
+| ---------------------------------- | -------------------------------- | ------------------------------------ |
+| `safeRedirectPath`                 | `lib/safe-redirect.ts`           | `src/lib/safe-redirect.ts`           |
+| `getSupabaseConfig`                | `lib/supabase/config.ts`         | `src/lib/supabase/config.ts`         |
+| `authCookieOptions`                | `lib/supabase/cookie-options.ts` | `src/lib/supabase/cookie-options.ts` |
+| `createAuthCallbackHandler`        | `app/auth/callback/route.ts`     | `src/app/auth/callback/route.ts`     |
+| `updateSession` (`supabase/proxy`) | none yet                         | `src/proxy.ts`                       |
+| `AuthProvider` / `useAuth`         | `components/useAuthUser.ts`      | `src/contexts/AuthContext.tsx`       |
 
-Keep in the app what is specific to it: which routes the proxy matches, the error page behind `errorPath`, and the modal UI. Phase's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
+Keep in the app what is specific to it: which routes the proxy matches, Veyra's Content-Security-Policy in its proxy, the error page behind `errorPath`, and the modal UI. Phase's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
 
-See [CHANGELOG.md](CHANGELOG.md) for what each release changes.
-
-## Environment variables
-
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`, used when the publishable key isn't set)
-
-## Scripts
+## Scripts and checks
 
 ```bash
+npm run lint           # eslint
+npm run format:check   # prettier --check
+npm run typecheck      # tsc --noEmit
 npm run build          # tsup: ESM + type declarations in dist/
-npm run check:package  # pack, publint, attw, bundle boundaries, Next.js fixture build
 npm test               # vitest
 npm run test:coverage  # vitest with coverage; fails below the thresholds
-npm run typecheck      # tsc --noEmit
-npm run lint           # eslint
+npm run check:package  # pack, publint, attw, bundle boundaries, Next.js fixture build (needs network)
 ```
 
-CI (`.github/workflows/ci.yml`) runs lint, type check, tests with coverage, build and `check:package` on every PR and push to `main`.
+CI (`.github/workflows/ci.yml`) runs lint, format check, type check, tests with coverage, build and `check:package` on every PR and push to `main`.
+
+## Project structure
+
+```
+src/        entry points and helpers (supabase/ clients, contexts/ AuthProvider)
+tests/      Vitest tests
+fixtures/   Next.js app built against the packed package
+scripts/    check-package.sh
+docs/       codebase audit
+.changeset/ changes waiting for the next release
+```
+
+## Technical decisions
+
+- **One entry point per runtime.** Server-only code (`next/headers`) and client components can't reach the wrong bundle. The cost is longer import paths; `check:package` fails if a browser entry reaches `next/headers`.
+- **`Secure` cookies by default.** `@supabase/ssr` doesn't set `secure`, and a TLS proxy can make a production request look like plain http, so production ignores the protocol. The cost: a production build served without TLS has to pass `secure: false`.
+- **The callback redirects with a relative `Location`.** The browser stays on the origin that holds the PKCE cookie, whatever host the server thinks it has. Failures don't say why, which keeps details out of the URL and gives the user a less specific message.
+- **`getUser()` decides who is signed in, not local storage.** `INITIAL_SESSION` is unverified, at the price of a request to Supabase on mount. With `initialUser` from the server, the first render doesn't wait for it, and an unreachable Supabase doesn't sign the reader out.
+- **Tested as an app installs it.** CI packs the tarball and builds a Next.js fixture against it, which catches broken exports and types that unit tests miss. It is slower and needs the network, and peer ranges are only widened once the fixture passes.
 
 ## Releasing
 
 Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow opens a "Version Packages" PR; merging it publishes to npm with trusted publishing (no npm token in the repo) and a provenance attestation, which npm checks against `repository` in `package.json`, and creates the GitHub release.
+
+No version has been released yet; the pending changes are in `.changeset/`.
+
+## Licence
+
+[MIT](LICENSE)
