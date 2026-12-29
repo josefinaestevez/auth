@@ -16,17 +16,17 @@ An interviewer would notice:
 
 ## 2. Findings
 
-| ID  | Area        | Finding                                                                                          | Location                                               | Severity | Effort |
-| --- | ----------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------- | ------ |
-| B1  | Correctness | On a fresh load the stored session wins over `getUser()`, the opposite of what the comments say  | `src/contexts/AuthProvider.tsx:74,94`                  | Med      | M      |
-| B2  | Reliability | `updateSession` can hold a request for about 25 seconds when Supabase is unreachable             | `src/supabase/proxy.ts:66`                             | High     | S      |
-| B3  | API design  | The helpers no longer cover what Marea and Veyra do, so adopting them would lose behaviour       | `src/supabase/proxy.ts:30`, `callback.ts:14`, provider | High     | L      |
-| B4  | Correctness | The auth modal stays open after sign-in without a callback, and any auth event runs the callback | `src/contexts/AuthProvider.tsx:96`                     | Med      | S      |
-| B5  | Testing     | No test uses the real Supabase client                                                            | `tests/`                                               | Med      | M      |
-| B6  | Packaging   | The `@supabase/supabase-js` peer range accepts versions that can't be installed                  | `package.json` `peerDependencies`                      | Low      | S      |
-| B7  | Release     | Versioning doesn't update `package-lock.json`, which still says 0.1.0                            | `.github/workflows/release.yml:70`                     | Low      | S      |
-| B8  | API design  | The exported cookie rule differs from the one the package uses                                   | `src/cookie-options.ts:12,25`                          | Low      | S      |
-| B9  | Docs        | Comments and `CLAUDE.md` describe older versions of the package                                  | see details                                            | Low      | S      |
+| ID  | Issue | Area        | Finding                                                                                          | Location                                               | Severity | Effort |
+| --- | ----- | ----------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ | -------- | ------ |
+| B1  | #64   | Correctness | On a fresh load the stored session wins over `getUser()`, the opposite of what the comments say  | `src/contexts/AuthProvider.tsx:74,94`                  | Med      | M      |
+| B2  | #65   | Reliability | `updateSession` can hold a request for about 25 seconds when Supabase is unreachable             | `src/supabase/proxy.ts:66`                             | High     | S      |
+| B3  | #66   | API design  | The helpers no longer cover what Marea and Veyra do, so adopting them would lose behaviour       | `src/supabase/proxy.ts:30`, `callback.ts:14`, provider | High     | L      |
+| B4  | #64   | Correctness | The auth modal stays open after sign-in without a callback, and any auth event runs the callback | `src/contexts/AuthProvider.tsx:96`                     | Med      | S      |
+| B5  | #67   | Testing     | No test uses the real Supabase client                                                            | `tests/`                                               | Med      | M      |
+| B6  | #68   | Packaging   | The `@supabase/supabase-js` peer range accepts versions that can't be installed                  | `package.json` `peerDependencies`                      | Low      | S      |
+| B7  | #68   | Release     | Versioning doesn't update `package-lock.json`, which still says 0.1.0                            | `.github/workflows/release.yml:70`                     | Low      | S      |
+| B8  | #69   | API design  | The exported cookie rule differs from the one the package uses                                   | `src/cookie-options.ts:12,25`                          | Low      | S      |
+| B9  | #68   | Docs        | Comments and `CLAUDE.md` describe older versions of the package                                  | see details                                            | Low      | S      |
 
 ## 3. Details
 
