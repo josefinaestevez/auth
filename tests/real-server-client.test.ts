@@ -1,8 +1,8 @@
 // Like real-client.test.tsx, for the server helpers: only `fetch` is stubbed.
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createAuthCallbackHandler } from "../src/supabase/callback";
-import { updateSession } from "../src/supabase/proxy";
+import { applySession, refreshSession, updateSession } from "../src/supabase/proxy";
 
 const COOKIE = "sb-project-auth-token";
 const base64url = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -71,4 +71,55 @@ it("updateSession lets the request through at the deadline when Supabase is unre
   expect(done).toHaveBeenCalled();
   // The session isn't cleared: the next request can still renew it.
   expect((await response).headers.getSetCookie()).toEqual([]);
+});
+
+const confirmed = { id: "user-1", email_confirmed_at: "2026-01-01T00:00:00Z" };
+const answers = (user: () => Response) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: unknown) => (String(input).includes("/token") ? json(session(3600)) : user()))
+  );
+
+it("refreshSession reports the user and gives the refreshed cookies to the request and to any response", async () => {
+  answers(() => json(confirmed));
+  const incoming = expired();
+  const before = incoming.cookies.get(COOKIE)?.value;
+  const refreshed = await refreshSession(incoming);
+  expect(refreshed).toMatchObject({ state: "signedIn", user: { id: "user-1" } });
+  expect(incoming.cookies.get(COOKIE)?.value).not.toBe(before);
+  expect(incoming.headers.get("cookie")).toContain(incoming.cookies.get(COOKIE)?.value);
+
+  const redirect = applySession(NextResponse.redirect("https://app.example/journal"), refreshed);
+  expect(redirect.cookies.get(COOKIE)).toMatchObject({ value: incoming.cookies.get(COOKIE)?.value, secure: true });
+  expect(redirect.headers.get("cache-control")).toContain("no-store");
+});
+
+it.each([
+  ["has no session", () => request("/journal", "theme=dark"), () => json(confirmed), "signedOut"],
+  ["has a revoked session", expired, () => new Response('{"code":"session_not_found"}', { status: 403 }), "signedOut"],
+  ["hasn't confirmed the email", expired, () => json({ id: "user-1" }), "signedOut"],
+  ["is rate limited", expired, () => new Response("{}", { status: 429 }), "unknown"],
+])("refreshSession: a visitor who %s", async (_case, incoming, user, state) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  answers(user);
+  expect(await refreshSession(incoming())).toMatchObject({ state, user: null });
+});
+
+it("refreshSession leaves the request alone when Supabase answers after the deadline", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: unknown) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      return json(String(input).includes("/token") ? session(3600) : confirmed);
+    })
+  );
+  const incoming = expired();
+  const before = incoming.headers.get("cookie");
+  const pending = refreshSession(incoming);
+  await vi.advanceTimersByTimeAsync(2500);
+  const refreshed = await pending;
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(refreshed).toEqual({ state: "unknown", user: null, cookies: [], headers: {} });
+  expect(incoming.headers.get("cookie")).toBe(before);
 });

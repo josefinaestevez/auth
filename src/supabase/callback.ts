@@ -10,15 +10,19 @@ type CookieOptions = ServerClientOptions["cookieOptions"];
 export interface AuthCallbackOptions {
   /** Where to go after sign-in when `next` is missing or unsafe. Default `/`. */
   fallbackPath?: string;
-  /** Where to go when the code is missing or the exchange fails. Default `/?auth_error=1`. */
-  errorPath?: string;
+  /**
+   * Where to go when the code is missing or the exchange fails. Default `/?auth_error=1`. A function gets the
+   * `next` path, already checked with `safeRedirectPath` ("/" when it is missing or unsafe), so the error can
+   * show where the sign-in started. Return a path of your own site.
+   */
+  errorPath?: string | ((next: string) => string);
   /**
    * Cookie options, or a function of the request URL. Cookies are `Secure` unless you set `secure: false`
    * (outside production, also on plain http; see `resolveCookieOptions`).
    */
   cookieOptions?: CookieOptions | ((url: URL) => CookieOptions);
-  /** Supabase settings; defaults to the environment's. */
-  config?: SupabaseConfig;
+  /** Supabase settings; defaults to the environment's. Pass null when the app finds them missing or invalid. */
+  config?: SupabaseConfig | null;
 }
 
 /**
@@ -38,7 +42,7 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
     // Collects what the exchange sets; only sent on success, so a failed exchange never sets cookies.
     const exchanged = new NextResponse(null, { status: 303 });
     const code = request.nextUrl.searchParams.get("code");
-    const config = options.config ?? getSupabaseConfig();
+    const config = options.config === undefined ? getSupabaseConfig() : options.config;
     let success = false;
 
     if (code && config) {
@@ -68,7 +72,9 @@ export function createAuthCallbackHandler(options: AuthCallbackOptions = {}) {
     const rawNext = request.nextUrl.searchParams.get("next");
     const next = safeRedirectPath(rawNext);
     const response = success ? exchanged : new NextResponse(null, { status: 303 });
-    response.headers.set("Location", success ? (next === "/" && rawNext !== "/" ? fallbackPath : next) : errorPath);
+    const signedInPath = next === "/" && rawNext !== "/" ? fallbackPath : next;
+    const failedPath = () => (typeof errorPath === "function" ? errorPath(next) : errorPath);
+    response.headers.set("Location", success ? signedInPath : failedPath());
     response.headers.set("Cache-Control", "private, no-store");
     response.headers.set("Referrer-Policy", "no-referrer");
     return response;

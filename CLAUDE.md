@@ -45,6 +45,7 @@ src/supabase/callback.ts  "./supabase/callback" entry: createAuthCallbackHandler
 src/react.ts              "./react" entry: AuthProvider / useAuth
 src/contexts/             AuthProvider implementation
 src/safe-redirect.ts      safeRedirectPath() for auth callback next= params
+src/session-state.ts      sessionState() / confirmedUser(): reads a getUser() answer
 scripts/check-package.sh  npm run check:package
 fixtures/next-app/        Next.js app built against the packed package
 tests/                    Vitest tests (*.test.ts, *.test.tsx)

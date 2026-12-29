@@ -3,3 +3,4 @@
 export { getSupabaseConfig, requireSupabaseConfig, type SupabaseConfig } from "./config";
 export { safeRedirectPath } from "./safe-redirect";
 export { authCookieOptions } from "./cookie-options";
+export { confirmedUser, isConfirmed, sessionState, type SessionState } from "./session-state";
