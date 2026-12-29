@@ -1,7 +1,14 @@
 {
   "name": "@josefinaestevez/auth",
   "version": "0.2.0",
-  "description": "Shared Supabase auth package for Veyra and Phase: browser/server client factories, AuthProvider/useAuth context, and safe-redirect sanitizer.",
+  "description": "Supabase auth for Next.js: browser and server clients, session refresh, the auth callback route, and a React AuthProvider.",
+  "keywords": [
+    "auth",
+    "nextjs",
+    "react",
+    "ssr",
+    "supabase"
+  ],
   "license": "MIT",
   "author": "Josefina Estevez",
   "type": "module",
