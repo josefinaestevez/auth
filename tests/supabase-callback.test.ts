@@ -156,6 +156,18 @@ describe("errors", () => {
     expect(mocks.createServerClient).not.toHaveBeenCalled();
   });
 
+  it("treats a null config as not configured, whatever the environment says", async () => {
+    const response = await createAuthCallbackHandler({ config: null })(request("?code=abc"));
+    expect(response.headers.get("location")).toBe("/?auth_error=1");
+    expect(mocks.createServerClient).not.toHaveBeenCalled();
+  });
+
+  it("gives an errorPath function the checked next path", async () => {
+    const GET = createAuthCallbackHandler({ errorPath: (next) => `/sign-in?next=${encodeURIComponent(next)}` });
+    expect((await GET(request("?next=/chart"))).headers.get("location")).toBe("/sign-in?next=%2Fchart");
+    expect((await GET(request("?next=//evil.com"))).headers.get("location")).toBe("/sign-in?next=%2F");
+  });
+
   it("uses a custom errorPath", async () => {
     const response = await createAuthCallbackHandler({ errorPath: "/login?error=1" })(request("?next=/chart"));
     expect(response.headers.get("location")).toBe("/login?error=1");

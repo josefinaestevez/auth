@@ -193,6 +193,17 @@ describe("signOut", () => {
     expect(supabase.auth.signOut).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    [undefined, "global"],
+    [{ scope: "local" as const }, "local"],
+    // A button's onClick can hand over its event.
+    [{ type: "click" } as never, "global"],
+  ])("with %j, asks Supabase for the %s scope", async (options, scope) => {
+    const { result } = renderHook(useAuth, { wrapper });
+    await act(() => result.current.signOut(options));
+    expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope });
+  });
+
   it("rejects with the error Supabase returns", async () => {
     const error = new Error("network down");
     supabase.auth.signOut.mockResolvedValueOnce({ error } as never);

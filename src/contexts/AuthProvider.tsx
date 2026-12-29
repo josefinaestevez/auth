@@ -1,8 +1,9 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
-import type { AuthError, User } from "@supabase/supabase-js";
+import type { SignOut, User } from "@supabase/supabase-js";
 import { getSupabaseConfig, type SupabaseConfig } from "../config";
+import { sessionState } from "../session-state";
 import { createBrowserClient, type BrowserClientOptions } from "../supabase/client";
 
 /** Delay before the after-sign-in callback, so the modal's close animation runs first. */
@@ -15,16 +16,11 @@ export interface AuthContextValue {
   openAuthModal: (onSuccess?: () => void) => void;
   closeAuthModal: () => void;
   isAuthModalOpen: boolean;
-  /** Sign out. Rejects with Supabase's error when the sign-out fails. */
-  signOut: () => Promise<void>;
-}
-
-/** Statuses Supabase gives a session that is missing, expired, revoked or malformed. */
-const NO_SESSION_STATUSES = [400, 401, 403, 404];
-
-/** Whether a failed getUser() means signed out, and not that Supabase couldn't answer (offline, 5xx, rate limit). */
-function meansSignedOut(error: AuthError): boolean {
-  return error.name === "AuthSessionMissingError" || NO_SESSION_STATUSES.includes(error.status ?? 0);
+  /**
+   * Sign out, of every device unless `scope` is "local" (this one) or "others". Rejects with Supabase's error
+   * when the sign-out fails.
+   */
+  signOut: (options?: SignOut) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -94,7 +90,7 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
         if (!active || newerEventSeen) return;
         // Supabase couldn't answer: keep the initial user or the stored session's, which it neither confirmed
         // nor denied.
-        if (error && !meansSignedOut(error)) return;
+        if (error && sessionState({ user: null, error }) === "unknown") return;
         userConfirmed = true;
         setUser(data.user ?? null);
         if (data.user) finishSignIn();
@@ -139,12 +135,12 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
     setIsAuthModalOpen(false);
   }, []);
 
-  const signOut = useCallback(async () => {
+  const signOut = useCallback(async (options?: SignOut) => {
     const config = getSupabaseConfig();
     // Without settings nobody can be signed in, so there's nothing to sign out of.
     if (!config) return;
     // Supabase returns the error instead of throwing; surface it so a failed sign-out isn't reported as done.
-    const { error } = await browserClient(config).auth.signOut();
+    const { error } = await browserClient(config).auth.signOut({ scope: options?.scope ?? "global" });
     if (error) throw error;
   }, []);
 
