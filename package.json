@@ -1,6 +1,6 @@
 {
   "name": "@josefinaestevez/auth",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Supabase auth for Next.js: browser and server clients, session refresh, the auth callback route, and a React AuthProvider.",
   "keywords": [
     "auth",
