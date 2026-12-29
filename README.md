@@ -2,7 +2,7 @@
 
 Supabase authentication for Next.js: browser and server clients, session refresh, the auth callback route, and a React AuthProvider.
 
-It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Marea](https://github.com/josefinaestevez/marea) can share one implementation. **Neither app uses it yet**; adopting it in both is the next step ([#47](https://github.com/josefinaestevez/auth/issues/47)).
+It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Marea](https://github.com/josefinaestevez/marea) can share one implementation. It is [on npm](https://www.npmjs.com/package/@josefinaestevez/auth), but **neither app uses it yet**: each still has its own copy, and adopting the package is the next step ([#47](https://github.com/josefinaestevez/auth/issues/47)).
 
 ## Stack
 
@@ -18,17 +18,17 @@ It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that 
 | `@josefinaestevez/auth`                   | `getSupabaseConfig()`, `requireSupabaseConfig()`, `safeRedirectPath(next)`, `authCookieOptions(url)` | Anywhere (no server- or browser-only code)        |
 | `@josefinaestevez/auth/supabase/client`   | `createBrowserClient(config?, options?)`                                                             | Client Components                                 |
 | `@josefinaestevez/auth/supabase/server`   | `createServerClient(config?, options?)` (reads cookies with `next/headers`)                          | Server Components, Server Actions, Route Handlers |
-| `@josefinaestevez/auth/supabase/proxy`    | `updateSession(request, options?)`                                                                   | `proxy.ts` (`middleware.ts` before Next.js 16)    |
+| `@josefinaestevez/auth/supabase/proxy`    | `updateSession(request, options?)`                                                                   | `proxy.ts`                                        |
 | `@josefinaestevez/auth/supabase/callback` | `createAuthCallbackHandler(options?)`                                                                | `app/auth/callback/route.ts`                      |
 | `@josefinaestevez/auth/react`             | `AuthProvider`, `useAuth()` (built with `"use client"`)                                              | Client Components                                 |
 
 Server-only code and client components live in separate entry points so neither ends up in the wrong bundle.
 
 - **Settings:** `getSupabaseConfig()` returns `{ url, key }` from the environment, or `null` when they're missing (useful when accounts are optional). `requireSupabaseConfig()` throws a clear error instead. Both client factories use the environment unless they're given a config.
-- **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()`, and open or close an auth modal with an optional callback that runs once after sign-in. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
+- **Auth context:** `AuthProvider` / `useAuth()` track the signed-in user, expose `signOut()` (every device, Supabase's default), and hold the open state of an auth modal. `openAuthModal(callback)` closes the modal and runs the callback once after sign-in; opened without a callback, the modal stays open until you call `closeAuthModal()`. If the user can't be loaded (offline, expired session) the reader is treated as signed out. Without Supabase settings, the provider reports a signed-out user instead of throwing.
 - **Client options:** both factories take an optional `options` argument, typed from `@supabase/ssr` and passed through as is (the server client keeps managing `cookies` itself). Pass `undefined` as `config` to keep using the environment.
 - **Cookie options:** session cookies are `Secure` by default in every helper. In production always (a TLS proxy may forward to `http://localhost`); outside production they follow the URL's protocol (`updateSession` and the callback use the request URL, the browser client `window.location`, the server client `X-Forwarded-Proto`), so local development over plain http works on localhost, a LAN IP or a `.test` domain. The `cookieOptions` you pass are kept; only an explicit `secure: false` turns `Secure` off. `authCookieOptions({ protocol, hostname })` is for Supabase clients you create yourself: always `Secure` in production, and outside it `Secure` except plain-http loopback. A production build served over plain http (no TLS) needs `cookieOptions: { secure: false }`.
-- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. Which routes run it is the app's `matcher`. Without Supabase settings it passes the request through untouched and logs once (an error in production, a warning elsewhere).
+- **Session refresh:** `updateSession(request, { config?, cookieOptions? })` creates a server client on the request and response cookies, calls `getUser()` and returns the response with the refreshed cookies and cache headers. It doesn't return the user, so it can't redirect signed-out visitors by itself. Which routes run it is the app's `matcher`; keep it narrow, because each request waits for Supabase, and an unreachable Supabase can hold it for up to 30 seconds. Without Supabase settings it passes the request through untouched and logs once (an error in production, a warning elsewhere).
 - **Auth callback:** `createAuthCallbackHandler({ fallbackPath?, errorPath?, cookieOptions?, config? })` returns a `GET` handler that exchanges `?code=` for a session and redirects (303, relative `Location`, so the browser stays on the origin that holds the PKCE cookie) to the same-origin `?next=` path, or to `fallbackPath` (default `/`) when `next` is missing or unsafe. A missing code, missing settings or failed exchange goes to `errorPath` (default `/?auth_error=1`) without saying why. Responses are `private, no-store` with `Referrer-Policy: no-referrer`. See Cookie options above for `cookieOptions`.
 - **Safe redirect:** `safeRedirectPath(next)` keeps only same-origin relative paths for auth callback `next=` params, and falls back to `/`.
 
@@ -48,6 +48,8 @@ To use it in an app, install it with its peer dependencies (`next` is needed onl
 ```bash
 npm i @josefinaestevez/auth @supabase/ssr@0.12 @supabase/supabase-js react next
 ```
+
+`@supabase/ssr` sets the lowest `@supabase/supabase-js` that installs: 2.114 for its current 0.12 release.
 
 To try unreleased changes, run `npm pack` here and install the tarball in the app instead.
 
@@ -130,7 +132,7 @@ function SaveButton({ save }: { save: () => void }) {
 
 ## Adopting it in Marea and Veyra
 
-Not done yet. Each app would replace its own code with the package's:
+Not done yet. These are the package's counterparts in each app:
 
 | Package                            | Marea                            | Veyra                                |
 | ---------------------------------- | -------------------------------- | ------------------------------------ |
@@ -138,10 +140,12 @@ Not done yet. Each app would replace its own code with the package's:
 | `getSupabaseConfig`                | `lib/supabase/config.ts`         | `src/lib/supabase/config.ts`         |
 | `authCookieOptions`                | `lib/supabase/cookie-options.ts` | `src/lib/supabase/cookie-options.ts` |
 | `createAuthCallbackHandler`        | `app/auth/callback/route.ts`     | `src/app/auth/callback/route.ts`     |
-| `updateSession` (`supabase/proxy`) | none yet                         | `src/proxy.ts`                       |
+| `updateSession` (`supabase/proxy`) | `proxy.ts`                       | `src/proxy.ts`                       |
 | `AuthProvider` / `useAuth`         | `components/useAuthUser.ts`      | `src/contexts/AuthContext.tsx`       |
 
-Keep in the app what is specific to it: which routes the proxy matches, Veyra's Content-Security-Policy in its proxy, the error page behind `errorPath`, and the modal UI. Marea's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
+The first three can be swapped today, except that Marea's settings also check the key's format (`lib/supabase/key.ts`), which the package doesn't. The others can't yet, because the apps' copies do more: both proxies redirect signed-out visitors and build their own response (Content-Security-Policy, language), both callbacks choose the error page from `next`, Marea loads the Supabase client only for visitors with a session, and Veyra's modal can keep an action across an OAuth redirect. The [codebase audit](docs/codebase-audit.md) (B3) lists what the package needs first.
+
+Keep in the app what is specific to it: which routes the proxy matches, the pages it protects, and the modal UI.
 
 ## Scripts and checks
 
@@ -173,7 +177,7 @@ docs/       codebase audit
 - **One entry point per runtime.** Server-only code (`next/headers`) and client components can't reach the wrong bundle. The cost is longer import paths; `check:package` fails if a browser entry reaches `next/headers`.
 - **`Secure` cookies by default.** `@supabase/ssr` doesn't set `secure`, and a TLS proxy can make a production request look like plain http, so production ignores the protocol. The cost: a production build served without TLS has to pass `secure: false`.
 - **The callback redirects with a relative `Location`.** The browser stays on the origin that holds the PKCE cookie, whatever host the server thinks it has. Failures don't say why, which keeps details out of the URL and gives the user a less specific message.
-- **`getUser()` decides who is signed in, not local storage.** `INITIAL_SESSION` is unverified, at the price of a request to Supabase on mount. With `initialUser` from the server, the first render doesn't wait for it, and an unreachable Supabase doesn't sign the reader out.
+- **The provider asks Supabase who is signed in, instead of trusting local storage.** That costs a request on mount; with `initialUser` from the server the first render doesn't wait for it, and an unreachable Supabase doesn't sign the reader out. There is a known gap: on a fresh load Supabase announces the stored session as a sign-in, which currently wins over the verified answer ([audit](docs/codebase-audit.md), B1). Use the browser's user for display and authorize on the server.
 - **Tested as an app installs it.** CI packs the tarball and builds a Next.js fixture against it, which catches broken exports and types that unit tests miss. It is slower and needs the network, and peer ranges are only widened once the fixture passes.
 
 ## Releasing
