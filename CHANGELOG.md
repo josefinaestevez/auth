@@ -1,5 +1,11 @@
 # @josefinaestevez/auth
 
+## 0.2.1
+
+### Patch Changes
+
+- 536fddd: The npm description says what the package does today, and the package has keywords. No code changes.
+
 ## 0.2.0
 
 ### Minor Changes
