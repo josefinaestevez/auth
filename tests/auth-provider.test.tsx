@@ -3,7 +3,7 @@ import { act, cleanup, render, renderHook, waitFor } from "@testing-library/reac
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
-type AuthListener = (event: string, session: { user: { id: string } } | null) => void;
+type AuthListener = (event: string, session: { access_token?: string; user: { id: string } } | null) => void;
 
 const supabase = vi.hoisted(() => {
   const state = { listener: undefined as AuthListener | undefined };
@@ -23,7 +23,10 @@ vi.mock("../src/supabase/client", () => ({ createBrowserClient: supabase.createB
 import { AUTH_CALLBACK_DELAY_MS, AuthProvider, useAuth } from "../src/contexts/AuthProvider";
 
 const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
-const signIn = (id = "user-1") => act(() => supabase.state.listener?.("SIGNED_IN", { user: { id } }));
+/** The client is ready: it announces the stored session (none) before any sign-in. */
+const start = () => act(() => supabase.state.listener?.("INITIAL_SESSION", null));
+const signIn = (id = "user-1") =>
+  act(() => supabase.state.listener?.("SIGNED_IN", { access_token: `token-${id}`, user: { id } }));
 /** Lets a test settle a getUser() promise after an auth event has already arrived. */
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -77,6 +80,7 @@ describe("loading", () => {
     const pending = deferred<{ data: { user: null } }>();
     supabase.auth.getUser.mockReturnValue(pending.promise);
     const { result } = renderHook(useAuth, { wrapper });
+    start();
     signIn("user-1");
     await act(async () => pending.resolve({ data: { user: null } }));
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
@@ -97,6 +101,7 @@ describe("loading", () => {
     const pending = deferred<never>();
     supabase.auth.getUser.mockReturnValue(pending.promise);
     const { result } = renderHook(useAuth, { wrapper });
+    start();
     signIn("user-1");
     await act(async () => pending.reject(new Error("offline")));
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
@@ -139,6 +144,7 @@ describe("loading", () => {
 it("follows auth state changes", async () => {
   const { result } = renderHook(useAuth, { wrapper });
   await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+  start();
   signIn();
   expect(result.current.user).toEqual({ id: "user-1" });
   act(() => supabase.state.listener?.("SIGNED_OUT", null));
@@ -149,6 +155,7 @@ describe("auth modal", () => {
   it("runs the after-sign-in callback once, after closing the modal", async () => {
     const { result } = renderHook(useAuth, { wrapper });
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    start();
     vi.useFakeTimers();
     const onSuccess = vi.fn();
     act(() => result.current.openAuthModal(onSuccess));
@@ -168,6 +175,7 @@ describe("auth modal", () => {
   it("drops the callback when the modal is closed", async () => {
     const { result } = renderHook(useAuth, { wrapper });
     await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+    start();
     vi.useFakeTimers();
     const onSuccess = vi.fn();
     act(() => result.current.openAuthModal(onSuccess));
@@ -193,9 +201,33 @@ describe("signOut", () => {
   });
 });
 
+it("ignores a repeated SIGNED_IN for the same session, as when the tab is shown again", async () => {
+  const { result } = renderHook(useAuth, { wrapper });
+  await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+  start();
+  signIn();
+  const onSuccess = vi.fn();
+  act(() => result.current.openAuthModal(onSuccess));
+  signIn();
+  act(() => supabase.state.listener?.("TOKEN_REFRESHED", { access_token: "renewed", user: { id: "user-1" } }));
+  expect(result.current.isAuthModalOpen).toBe(true);
+  signIn("user-2");
+  expect(result.current.isAuthModalOpen).toBe(false);
+});
+
+it("closes the modal after sign-in when it was opened without a callback", async () => {
+  const { result } = renderHook(useAuth, { wrapper });
+  await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+  start();
+  act(() => result.current.openAuthModal());
+  signIn();
+  expect(result.current.isAuthModalOpen).toBe(false);
+});
+
 it("unsubscribes and cancels a pending callback on unmount", async () => {
   const { result, unmount } = renderHook(useAuth, { wrapper });
   await waitFor(() => expect(result.current.isLoadingAuth).toBe(false));
+  start();
   vi.useFakeTimers();
   const onSuccess = vi.fn();
   act(() => result.current.openAuthModal(onSuccess));

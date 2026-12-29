@@ -146,3 +146,12 @@ it("is Secure in production even for a plain-http localhost request (a TLS proxy
   await updateSession(new NextRequest("http://localhost:3000/journal"));
   expect(lastOptions().cookieOptions).toEqual({ secure: true });
 });
+
+it("passes the request through and logs when getUser() throws", async () => {
+  const log = vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = new Error("unexpected");
+  mocks.getUser.mockRejectedValueOnce(error);
+  const response = await updateSession(request());
+  expect(response.headers.get("x-middleware-next")).toBe("1");
+  expect(log).toHaveBeenCalledWith(expect.stringContaining("could not be refreshed"), error);
+});

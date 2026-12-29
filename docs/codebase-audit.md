@@ -41,7 +41,7 @@ before the server answers   cookie@x  (isLoadingAuth: true, a pending callback a
 after getUser() returns     cookie@x  (isLoadingAuth: false, the callback has run)
 ```
 
-When Supabase answers that the session was revoked, the user does end up `null`. What goes wrong is the rest: profile data changed on another device stays stale, and an after-sign-in callback registered while loading runs for the stored, unverified session. The provider's comment (`AuthProvider.tsx:92-93`) and tests cover `INITIAL_SESSION`, not this event.
+A revoked session also stays signed in on screen after Supabase has answered that it is gone, until something else makes the client drop it. Profile data changed on another device stays stale, and an after-sign-in callback registered while loading runs for the stored, unverified session. The provider's comment (`AuthProvider.tsx:92-93`) and tests cover `INITIAL_SESSION`, not this event.
 
 Fix: let `getUser()` win unless the event brings a different session from the one being verified. One candidate:
 
