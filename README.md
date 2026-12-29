@@ -2,7 +2,7 @@
 
 Shared Supabase authentication for my Next.js apps: client factories, session refresh, the auth callback route and a React auth context.
 
-It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Phase](https://github.com/josefinaestevez/phase) can share one implementation. **Neither app uses it yet, and it isn't published to npm** ([#47](https://github.com/josefinaestevez/auth/issues/47)).
+It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Phase](https://github.com/josefinaestevez/phase) can share one implementation. **Neither app uses it yet**; adopting it in both is the next step ([#47](https://github.com/josefinaestevez/auth/issues/47)).
 
 ## Stack
 
@@ -43,12 +43,13 @@ npm run build
 
 There is no app to run; `npm run dev` rebuilds on change.
 
-To try it in an app before the first release, run `npm pack` here and install the tarball there, with the peer dependencies (`next` is needed only for `./supabase/server`, `./supabase/proxy` and `./supabase/callback`):
+To use it in an app, install it with its peer dependencies (`next` is needed only for `./supabase/server`, `./supabase/proxy` and `./supabase/callback`):
 
 ```bash
-npm i /path/to/josefinaestevez-auth-0.1.0.tgz
-npm i @supabase/ssr@0.12 @supabase/supabase-js react next
+npm i @josefinaestevez/auth @supabase/ssr@0.12 @supabase/supabase-js react next
 ```
+
+To try unreleased changes, run `npm pack` here and install the tarball in the app instead.
 
 The app sets these environment variables (the package has no `.env` file of its own):
 
@@ -179,7 +180,7 @@ docs/       codebase audit
 
 Same flow as `@josefinaestevez/ui`: add a changeset to each PR that changes the package (`npm run changeset`). On `main`, the Release workflow first runs lint, type check, tests with coverage and `check:package` in a read-only job; only if they pass does the release job open a "Version Packages" PR; merging it publishes to npm with trusted publishing (no npm token in the repo) and a provenance attestation, which npm checks against `repository` in `package.json`, and creates the GitHub release.
 
-No version has been released yet; the pending changes are in `.changeset/`.
+Released versions are in `CHANGELOG.md`; pending changes are in `.changeset/`.
 
 ## Licence
 

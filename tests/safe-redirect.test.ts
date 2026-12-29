@@ -18,6 +18,12 @@ describe("safeRedirectPath", () => {
     "/\\/evil.com",
     "///evil.com",
     " /people",
+    "/.//evil.com",
+    "/people/..//evil.com",
+    "/%2e//evil.com",
+    "/.\\/evil.com",
+    "//",
+    "/\\",
   ])("falls back to / for %j", (next) => {
     expect(safeRedirectPath(next)).toBe("/");
   });
