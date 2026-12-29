@@ -4,18 +4,6 @@ function isProduction(): boolean {
 }
 
 /**
- * Cookie options for Supabase auth cookies, for a Supabase client you create yourself (the package's
- * clients, `updateSession` and the auth callback already apply `resolveCookieOptions`). `Secure` always in
- * production, whatever the URL (a TLS proxy may forward to `http://localhost`); outside production `Secure`
- * except plain `http://` on a loopback host, where browsers drop `Secure` cookies.
- */
-export function authCookieOptions({ protocol, hostname }: Pick<URL, "protocol" | "hostname">) {
-  const host = hostname.toLowerCase();
-  const loopback = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
-  return { secure: isProduction() || protocol.toLowerCase() !== "http:" || !loopback };
-}
-
-/**
  * The cookie options every helper passes to `@supabase/ssr`: the caller's, with `secure` defaulted.
  * In production `secure` is always on, whatever the URL says (a TLS proxy may forward to
  * `http://localhost`). Outside production it follows the protocol, so local development over plain
@@ -28,4 +16,16 @@ export function resolveCookieOptions<T extends { secure?: boolean }>(
 ): T & { secure: boolean } {
   const secure = custom?.secure ?? (isProduction() || origin.protocol.toLowerCase() !== "http:");
   return { ...(custom as T), secure };
+}
+
+/**
+ * Cookie options for Supabase auth cookies, for a Supabase client you create yourself. The same rule as the
+ * package's own clients, `updateSession` and the auth callback (`resolveCookieOptions`), so an app can mix
+ * them: `Secure` always in production, and outside it on every protocol but plain `http:`. `hostname` is
+ * accepted, so a whole `URL` or `window.location` still fits, but it no longer changes the result.
+ */
+export function authCookieOptions({ protocol }: Pick<URL, "protocol"> & Partial<Pick<URL, "hostname">>): {
+  secure: boolean;
+} {
+  return resolveCookieOptions({ protocol });
 }

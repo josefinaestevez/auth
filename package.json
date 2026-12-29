@@ -60,6 +60,7 @@
     "test:watch": "vitest",
     "check:package": "bash scripts/check-package.sh",
     "changeset": "changeset",
+    "version-packages": "changeset version && npm install --package-lock-only --ignore-scripts",
     "release": "changeset publish",
     "prepack": "npm run build",
     "format": "prettier --write .",
@@ -68,7 +69,7 @@
   },
   "peerDependencies": {
     "@supabase/ssr": ">=0.12.0 <0.13",
-    "@supabase/supabase-js": "^2.40.0",
+    "@supabase/supabase-js": "^2.108.0",
     "next": ">=16.0.0 <17",
     "react": "^19.0.0"
   },
