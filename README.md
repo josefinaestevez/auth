@@ -1,8 +1,8 @@
 # @josefinaestevez/auth
 
-Shared Supabase authentication for my Next.js apps: client factories, session refresh, the auth callback route and a React auth context.
+Supabase authentication for Next.js: browser and server clients, session refresh, the auth callback route, and a React AuthProvider.
 
-It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Phase](https://github.com/josefinaestevez/phase) can share one implementation. **Neither app uses it yet**; adopting it in both is the next step ([#47](https://github.com/josefinaestevez/auth/issues/47)).
+It was extracted from [Veyra](https://github.com/josefinaestevez/veyra) so that Veyra and [Marea](https://github.com/josefinaestevez/marea) can share one implementation. **Neither app uses it yet**; adopting it in both is the next step ([#47](https://github.com/josefinaestevez/auth/issues/47)).
 
 ## Stack
 
@@ -128,11 +128,11 @@ function SaveButton({ save }: { save: () => void }) {
 }
 ```
 
-## Adopting it in Phase and Veyra
+## Adopting it in Marea and Veyra
 
 Not done yet. Each app would replace its own code with the package's:
 
-| Package                            | Phase                            | Veyra                                |
+| Package                            | Marea                            | Veyra                                |
 | ---------------------------------- | -------------------------------- | ------------------------------------ |
 | `safeRedirectPath`                 | `lib/safe-redirect.ts`           | `src/lib/safe-redirect.ts`           |
 | `getSupabaseConfig`                | `lib/supabase/config.ts`         | `src/lib/supabase/config.ts`         |
@@ -141,7 +141,7 @@ Not done yet. Each app would replace its own code with the package's:
 | `updateSession` (`supabase/proxy`) | none yet                         | `src/proxy.ts`                       |
 | `AuthProvider` / `useAuth`         | `components/useAuthUser.ts`      | `src/contexts/AuthContext.tsx`       |
 
-Keep in the app what is specific to it: which routes the proxy matches, Veyra's Content-Security-Policy in its proxy, the error page behind `errorPath`, and the modal UI. Phase's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
+Keep in the app what is specific to it: which routes the proxy matches, Veyra's Content-Security-Policy in its proxy, the error page behind `errorPath`, and the modal UI. Marea's publishable-key format check (`lib/supabase/key.ts`) isn't in the package.
 
 ## Scripts and checks
 

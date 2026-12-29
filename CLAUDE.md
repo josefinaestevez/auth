@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-`@josefinaestevez/auth`: shared Supabase authentication package used by Veyra and Phase. See `README.md`.
+`@josefinaestevez/auth`: shared Supabase authentication package for Veyra and Marea (formerly Phase). See `README.md`.
 
 ## Stack
 
