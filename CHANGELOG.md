@@ -1,5 +1,30 @@
 # @josefinaestevez/auth
 
+## 0.3.0
+
+### Minor Changes
+
+- 871395a: Helpers for apps that protect pages or build their own proxy response:
+
+  - `sessionState({ user, error })`, `confirmedUser(user)` and `isConfirmed(user)` on the root entry. `sessionState` tells "signed out" from "Supabase couldn't answer", so an outage doesn't send signed-in readers to sign in. An account whose email isn't confirmed counts as signed out.
+  - `refreshSession(request, options?)` and `applySession(response, session)` on `./supabase/proxy`. `refreshSession` returns `{ state, user, cookies, headers }` and leaves the response to the app; `updateSession` is now a wrapper around the two.
+  - The auth callback's `errorPath` can be a function of the checked `next` path.
+  - `config: null` in the callback and proxy helpers means "not configured", for apps that check their settings themselves.
+  - `signOut({ scope })` in `useAuth()`: `"local"` signs out of this device only. Without it, every device, as before.
+
+### Patch Changes
+
+- 90261f2: Use one `Secure` cookie rule and a peer range that installs:
+
+  - `authCookieOptions` follows the same rule as the package's own helpers: `Secure` always in production, and outside it on every protocol but plain http. It used to mark cookies `Secure` on plain http for any host except loopback, so browsers dropped them on a LAN IP or a `.test` domain. `hostname` is still accepted and is now optional. A deployed server where `NODE_ENV` isn't `production`, behind a TLS proxy that forwards plain http, must now set `secure: true` itself.
+  - The peer range for `@supabase/supabase-js` starts at 2.108.0, the lowest version `@supabase/ssr` 0.12 installs with.
+
+- 35f7a10: Fix how `AuthProvider` and `updateSession` behave with the real Supabase client:
+
+  - `AuthProvider` shows the user Supabase confirms. On a page load the client announces the stored session as a sign-in, which used to win over `getUser()`: a revoked session looked signed in, and profile changes from another device didn't show. When Supabase can't answer (offline, an outage, a rate limit), the stored or initial user stays.
+  - The auth modal closes after every sign-in, also when it was opened without a callback. The callback runs only after a real sign-in or once Supabase confirms the stored session, no longer on events such as a token refresh.
+  - `updateSession` waits at most 2.5 seconds for Supabase, then lets the request through without the refresh. An outage used to hold requests with an expired session for about 25 seconds. It also passes the request through, and logs, if the refresh throws.
+
 ## 0.2.1
 
 ### Patch Changes
