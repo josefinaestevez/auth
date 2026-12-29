@@ -22,7 +22,10 @@ export function resolveCookieOptions<T extends { secure?: boolean }>(
  * Cookie options for Supabase auth cookies, for a Supabase client you create yourself. The same rule as the
  * package's own clients, `updateSession` and the auth callback (`resolveCookieOptions`), so an app can mix
  * them: `Secure` always in production, and outside it on every protocol but plain `http:`. `hostname` is
- * accepted, so a whole `URL` or `window.location` still fits, but it no longer changes the result.
+ * accepted, so a whole `URL` or `window.location` still fits, but it doesn't change the result.
+ *
+ * Production means `NODE_ENV` is `production`. A deployed server without it (or a runtime with no `process`)
+ * that sees plain http behind a TLS proxy must set `secure: true` itself.
  */
 export function authCookieOptions({ protocol }: Pick<URL, "protocol"> & Partial<Pick<URL, "hostname">>): {
   secure: boolean;
