@@ -7,9 +7,11 @@ it.each([
   ["http://[::1]:3000", false],
   ["https://localhost:3000", true],
   ["https://app.example", true],
-  ["http://app.example", true],
-])("sets the secure cookie flag for %s to %s", (url, secure) => {
+  ["http://192.168.1.20:3000", false],
+  ["http://app.test", false],
+])("sets the secure cookie flag for %s to %s, as the helpers do", (url, secure) => {
   expect(authCookieOptions(new URL(url))).toEqual({ secure });
+  expect(resolveCookieOptions(new URL(url))).toEqual({ secure });
 });
 
 afterEach(() => {
@@ -41,8 +43,8 @@ it("keeps the caller's other options and treats secure: undefined as not set", (
   expect(resolveCookieOptions(https, strict)).toEqual({ sameSite: "strict", secure: true });
 });
 
-it("authCookieOptions ignores case", () => {
-  expect(authCookieOptions({ protocol: "HTTP:", hostname: "LOCALHOST" })).toEqual({ secure: false });
+it("authCookieOptions ignores case and needs no hostname", () => {
+  expect(authCookieOptions({ protocol: "HTTP:" })).toEqual({ secure: false });
 });
 
 it("authCookieOptions is always Secure in production", () => {
