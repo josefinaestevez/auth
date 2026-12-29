@@ -4,6 +4,12 @@ import { getSupabaseConfig, type SupabaseConfig } from "../config";
 import { resolveCookieOptions } from "../cookie-options";
 import type { ServerClientOptions } from "./server";
 
+/**
+ * How long a request waits for Supabase. Without a limit, supabase-js retries a failing refresh for up to
+ * 30 seconds, so an outage at Supabase would stall every page the proxy matches.
+ */
+const SESSION_DEADLINE_MS = 2500;
+
 export interface UpdateSessionOptions {
   /** Supabase settings; defaults to the environment's. */
   config?: SupabaseConfig;
@@ -16,13 +22,16 @@ export interface UpdateSessionOptions {
 
 /**
  * Refreshes the Supabase session for a request and returns the response to send on, with the
- * refreshed cookies set. Call it from the app's `proxy.ts` (`middleware.ts` before Next.js 16) and
- * return the result, or copy its cookies onto the response you return instead.
+ * refreshed cookies set. Call it from the app's `proxy.ts` and return the
+ * result, or copy its cookies onto the response you return instead.
  *
  * Server Components can't set cookies, so this is where an expired access token gets renewed.
  * It calls `getUser()`, which also verifies the session with Supabase, and ignores its result: a failed
  * refresh leaves the request signed out, and each route decides what to do about that. The app decides
  * which routes run this through its `matcher`; any route that reads the session on the server needs it.
+ *
+ * If Supabase doesn't answer within 2.5 seconds, the request goes on without the refresh. Its cookies
+ * stay as they were, so a later request can try again.
  *
  * Without Supabase settings (no `config` and none in the environment) it passes the request through
  * untouched, so apps where accounts are optional keep working.
@@ -46,7 +55,6 @@ export async function updateSession(request: NextRequest, options: UpdateSession
       getAll() {
         return request.cookies.getAll();
       },
-      // Older @supabase/ssr releases (the peer range starts at 0.5) don't pass `headers`.
       setAll(cookiesToSet, headers) {
         // Later server code in this request sees the refreshed cookies; the browser gets them on the response.
         cookiesToSet.forEach(({ name, value, options: cookieOptions }) => {
@@ -63,7 +71,18 @@ export async function updateSession(request: NextRequest, options: UpdateSession
   });
 
   // Nothing may run between creating the client and getUser(): the refresh depends on it.
-  await supabase.auth.getUser();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, SESSION_DEADLINE_MS);
+  });
+  try {
+    await Promise.race([supabase.auth.getUser(), deadline]);
+  } catch (error) {
+    // Supabase returns the failures it expects; anything thrown must not take the page down with it.
+    console.error("[@josefinaestevez/auth] updateSession: the session could not be refreshed.", error);
+  } finally {
+    clearTimeout(timer);
+  }
 
   return response;
 }

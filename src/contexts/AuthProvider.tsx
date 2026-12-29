@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useMemo, useState, useCallback, useRef, type ReactNode } from "react";
-import type { User } from "@supabase/supabase-js";
+import type { AuthError, User } from "@supabase/supabase-js";
 import { getSupabaseConfig, type SupabaseConfig } from "../config";
 import { createBrowserClient, type BrowserClientOptions } from "../supabase/client";
 
@@ -11,12 +11,20 @@ export const AUTH_CALLBACK_DELAY_MS = 150;
 export interface AuthContextValue {
   user: User | null;
   isLoadingAuth: boolean;
-  /** Open the auth modal. Optional callback fires after successful sign-in. */
+  /** Open the auth modal. It closes after a successful sign-in, and then the optional callback runs. */
   openAuthModal: (onSuccess?: () => void) => void;
   closeAuthModal: () => void;
   isAuthModalOpen: boolean;
   /** Sign out. Rejects with Supabase's error when the sign-out fails. */
   signOut: () => Promise<void>;
+}
+
+/** Statuses Supabase gives a session that is missing, expired, revoked or malformed. */
+const NO_SESSION_STATUSES = [400, 401, 403, 404];
+
+/** Whether a failed getUser() means signed out, and not that Supabase couldn't answer (offline, 5xx, rate limit). */
+function meansSignedOut(error: AuthError): boolean {
+  return error.name === "AuthSessionMissingError" || NO_SESSION_STATUSES.includes(error.status ?? 0);
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,7 +61,7 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
     const options = clientOptionsRef.current;
     return createBrowserClient(config, typeof options === "function" ? options() : options);
   };
-  const hadInitialUser = useRef(initialUser !== undefined);
+  const hasInitialUser = useRef(initialUser !== undefined);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const pendingCallback = useRef<(() => void) | null>(null);
 
@@ -62,25 +70,37 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
     if (!config) return;
 
     let active = true;
-    // Set by SIGNED_IN or SIGNED_OUT. Such an event is newer than the getUser() call below, so a late
-    // getUser() result must not overwrite it (e.g. SIGNED_OUT from another tab).
+    // Set by a sign-in or sign-out that happened after the getUser() call below, whose late result must not
+    // overwrite it (e.g. SIGNED_OUT from another tab).
     let newerEventSeen = false;
+    // Whether a server has said who the user is, which outranks the stored session.
+    let userConfirmed = hasInitialUser.current;
+    // The session the client reported last; undefined until INITIAL_SESSION, which ends its start-up.
+    let knownToken: string | null | undefined;
     let callbackTimer: ReturnType<typeof setTimeout> | undefined;
     const supabase = browserClient(config);
+
+    /** Closes the modal and runs its callback. Only for a user who just signed in or whom getUser() confirmed. */
+    function finishSignIn() {
+      const callback = pendingCallback.current;
+      pendingCallback.current = null;
+      setIsAuthModalOpen(false);
+      if (callback) callbackTimer = setTimeout(callback, AUTH_CALLBACK_DELAY_MS);
+    }
 
     supabase.auth
       .getUser()
       .then(({ data, error }) => {
         if (!active || newerEventSeen) return;
-        // supabase-js reports an unreachable Supabase as a resolved error, not a rejection.
-        if (error?.name === "AuthRetryableFetchError" && hadInitialUser.current) return;
+        // Supabase couldn't answer: keep the initial user or the stored session's, which it neither confirmed
+        // nor denied.
+        if (error && !meansSignedOut(error)) return;
+        userConfirmed = true;
         setUser(data.user ?? null);
+        if (data.user) finishSignIn();
       })
-      // Offline or an expired session: treat as signed out rather than loading forever, unless the server
-      // already told us who the user is and we just couldn't verify it.
-      .catch(() => {
-        if (active && !newerEventSeen && !hadInitialUser.current) setUser(null);
-      })
+      // An unexpected failure says nothing about the user either.
+      .catch(() => {})
       .finally(() => {
         if (active) setIsLoadingAuth(false);
       });
@@ -89,16 +109,17 @@ export function AuthProvider({ children, initialUser, clientOptions }: AuthProvi
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      // Other events (INITIAL_SESSION, TOKEN_REFRESHED, USER_UPDATED...) don't mean the user changed, and
-      // INITIAL_SESSION comes from unverified local storage, so getUser() stays authoritative over them.
-      if (event === "SIGNED_IN" || event === "SIGNED_OUT") newerEventSeen = true;
+      const token = session?.access_token ?? null;
+      // The client also announces the stored, unverified session as SIGNED_IN: while it starts (before
+      // INITIAL_SESSION) and each time the tab is shown again (the same token). Those aren't sign-ins, so
+      // getUser() stays authoritative over them, as over INITIAL_SESSION, TOKEN_REFRESHED and the rest.
+      const signedIn = event === "SIGNED_IN" && knownToken !== undefined && token !== knownToken;
+      if (event === "INITIAL_SESSION" || knownToken !== undefined) knownToken = token;
+      if (signedIn || event === "SIGNED_OUT") newerEventSeen = true;
+      const storedSession = event === "INITIAL_SESSION" || (event === "SIGNED_IN" && !signedIn);
+      if (storedSession && userConfirmed) return;
       setUser(session?.user ?? null);
-      if (session?.user && pendingCallback.current) {
-        const callback = pendingCallback.current;
-        pendingCallback.current = null;
-        setIsAuthModalOpen(false);
-        callbackTimer = setTimeout(callback, AUTH_CALLBACK_DELAY_MS);
-      }
+      if (signedIn) finishSignIn();
     });
 
     return () => {
