@@ -29,7 +29,7 @@ npm run check:package  # pack, publint, attw, bundle boundaries, then build fixt
 - `check:package` (`scripts/check-package.sh`) checks the package as the apps install it: `npm pack`, `publint --strict`, `attw --profile esm-only` (ESM-only, so the CommonJS resolutions are expected to fail), that `dist/react.js` starts with `"use client"` and that no browser entry (`index`, `react`, `supabase/client`) or chunk it imports reaches `next/headers`. Then it installs the tarball into a temporary copy of `fixtures/next-app`, type-checks and builds it, and checks that `NEXT_PUBLIC_SUPABASE_URL` is inlined into the browser bundle. The fixture has its own `package-lock.json`; after changing its `package.json`, run `npm install --package-lock-only --ignore-scripts` in `fixtures/next-app`. It needs network access.
 - Dependencies are pinned exactly (`.npmrc`: `save-exact=true`).
 - Supported versions: `engines.node` matches `.nvmrc` (`@types/node` follows it, so the type check only accepts APIs that exist there). Peer ranges cover only what the fixture builds against: `next` `>=16.0.0 <17` and `@supabase/ssr` `>=0.12.0 <0.13` (a 0.x minor can break, so it counts as a major). Widen a range, and bump the fixture with it, only after `check:package` passes on the new version.
-- Workflows read Node from `.nvmrc` and pin npm exactly (`npm install -g npm@11.21.3`, in `ci.yml` and both `release.yml` jobs; bump them together). Every dependency install there is `npm ci --ignore-scripts` (the global npm install is npm itself, not a dependency), so no dependency's install script runs next to the release job's publish token; a local `npm install` still runs them, and a new dependency that needs one must be checked first. Releases carry npm provenance (checked against `repository`). Dependabot waits 7 days (`cooldown`) and leaves `@types/node` majors for a Node bump.
+- Workflows read Node from `.nvmrc` and pin npm exactly (`npm install -g npm@11.21.3`, in `ci.yml` and both `release.yml` jobs; bump them together). Every dependency install there is `npm ci --ignore-scripts` (the global npm install is npm itself, not a dependency), so no dependency's install script runs next to the release job's publish token; a local `npm install` still runs them, and a new dependency that needs one must be checked first. The Release workflow versions with `npm run version-packages` (`changeset version` plus a `package-lock.json` sync). Releases carry npm provenance (checked against `repository`). Dependabot waits 7 days (`cooldown`) and leaves `@types/node` majors for a Node bump.
 - Environment variables: `NEXT_PUBLIC_SUPABASE_URL`, and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (falls back to the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
 ## Structure
@@ -37,8 +37,11 @@ npm run check:package  # pack, publint, attw, bundle boundaries, then build fixt
 ```
 src/index.ts              "." entry: isomorphic helpers only (config, safeRedirectPath)
 src/config.ts             getSupabaseConfig() / requireSupabaseConfig()
+src/cookie-options.ts     authCookieOptions() and the Secure cookie rule every helper uses
 src/supabase/client.ts    "./supabase/client" entry: createBrowserClient
 src/supabase/server.ts    "./supabase/server" entry: createServerClient (next/headers)
+src/supabase/proxy.ts     "./supabase/proxy" entry: updateSession
+src/supabase/callback.ts  "./supabase/callback" entry: createAuthCallbackHandler
 src/react.ts              "./react" entry: AuthProvider / useAuth
 src/contexts/             AuthProvider implementation
 src/safe-redirect.ts      safeRedirectPath() for auth callback next= params

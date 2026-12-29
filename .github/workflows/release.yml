@@ -67,7 +67,9 @@ jobs:
         with:
           # v2 only reads the token from this input, not from the GITHUB_TOKEN env var.
           github-token: ${{ secrets.GITHUB_TOKEN }}
-          version-script: npx changeset version
+          # `changeset version` only edits package.json; the npm script also
+          # updates the version in package-lock.json.
+          version-script: npm run version-packages
           publish-script: npm run release
           pr-title: "Version Packages"
           commit-message: "Version Packages"

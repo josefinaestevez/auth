@@ -13,7 +13,7 @@
     "resolveJsonModule": true,
     "allowJs": true,
     "incremental": true,
-    // @supabase/auth-js's WebAuthn types don't match TypeScript 6's DOM types; this
+    // @supabase/auth-js's WebAuthn types don't match TypeScript 7's DOM types; this
     // fixture checks our package's types, which strict mode still covers.
     "skipLibCheck": true,
     "plugins": [{ "name": "next" }]
